@@ -25,6 +25,7 @@ import {
 import {
   interpretRelease,
   isContinuationVolume,
+  selectAudiobookParts,
   selectReleaseUnit,
   unitRelativePath,
   type ReleaseFileInput,
@@ -140,23 +141,30 @@ export class RequestImportService implements OnApplicationBootstrap {
     }
   }
 
-  /**
-   * Imports the book an approver picked out of a release that held several. The download is still
-   * on disk and still where it was, so this is the same import as before with the ambiguity
-   * resolved rather than a fresh attempt.
-   */
-  async importChosenUnit(requestId: number, downloadId: number, unitIndex: number): Promise<void> {
+  async importChosenUnit(requestId: number, downloadId: number, unitIndex?: number, unitIndexes?: number[]): Promise<void> {
     const joined = await this.requests.findById(requestId);
     if (!joined) throw new NotFoundException('Book request not found');
 
     const found = await this.downloads.findById(downloadId);
     if (!found || found.requestId !== requestId) throw new NotFoundException('That download attempt does not belong to this request');
-    if (found.status !== 'needs_review' || !found.releaseUnits?.length) {
+    const choices = found.releaseUnits;
+    if (found.status !== 'needs_review' || !choices?.length) {
       throw new BadRequestException('This download is not waiting for a book to be chosen');
     }
 
-    const choice = found.releaseUnits[unitIndex];
-    if (!choice) throw new BadRequestException('That is not one of the books this release contains');
+    if ((unitIndex === undefined) === (unitIndexes === undefined)) {
+      throw new BadRequestException('Choose one entry or select audiobook parts to combine');
+    }
+    const indexes = unitIndexes ?? [unitIndex!];
+    if (unitIndexes && (joined.request.mediaKind !== 'audiobook' || indexes.length < 2 || new Set(indexes).size !== indexes.length)) {
+      throw new BadRequestException('Choose at least two distinct parts of the requested audiobook');
+    }
+    const primaryPaths = indexes.map((index) => {
+      const choice = choices[index];
+      if (!choice) throw new BadRequestException('That is not one of the books this release contains');
+      if (unitIndexes && choice.mediaKind !== 'audiobook') throw new BadRequestException('Only audiobook parts can be combined');
+      return choice.primaryPath;
+    });
 
     // Claimed rather than merely checked. Extracting a release takes long enough for a second
     // click to arrive inside it, and two passes over one attempt place the book twice under two
@@ -165,7 +173,7 @@ export class RequestImportService implements OnApplicationBootstrap {
     if (!download) throw new BadRequestException('This download is not waiting for a book to be chosen');
 
     try {
-      await this.runImport(download, joined.request, choice.primaryPath);
+      await this.runImport(download, joined.request, primaryPaths);
     } catch (error) {
       throw new BadRequestException(await this.failImport(download, error));
     }
@@ -179,10 +187,10 @@ export class RequestImportService implements OnApplicationBootstrap {
     return message;
   }
 
-  private async runImport(download: BookRequestDownloadRow, request: BookRequestRow, chosenPrimaryPath?: string): Promise<void> {
+  private async runImport(download: BookRequestDownloadRow, request: BookRequestRow, chosenPrimaryPaths: string[] = []): Promise<void> {
     const extractionDirectory = extractionDirectoryFor(this.stagingPath, download.id, randomUUID().slice(0, 8));
     try {
-      await this.runImportFromDisk(download, request, extractionDirectory, chosenPrimaryPath);
+      await this.runImportFromDisk(download, request, extractionDirectory, chosenPrimaryPaths);
     } finally {
       // The files are hardlinked into the dock by now, so dropping the staging copy costs nothing
       // and leaves the dock's inodes alone. On failure it drops a half-extracted tree instead.
@@ -222,7 +230,7 @@ export class RequestImportService implements OnApplicationBootstrap {
     download: BookRequestDownloadRow,
     request: BookRequestRow,
     extractionDirectory: string,
-    chosenPrimaryPath?: string,
+    chosenPrimaryPaths: string[],
   ): Promise<void> {
     const started = Date.now();
     if (!download.contentPath) throw new Error('The download did not report where the finished files are');
@@ -238,10 +246,15 @@ export class RequestImportService implements OnApplicationBootstrap {
       return;
     }
 
-    const selection = selectReleaseUnit(plan, { mediaKind: request.mediaKind, primaryPath: chosenPrimaryPath ?? null });
+    const selection =
+      chosenPrimaryPaths.length > 1
+        ? selectAudiobookParts(plan, chosenPrimaryPaths, request.title)
+        : selectReleaseUnit(plan, { mediaKind: request.mediaKind, primaryPath: chosenPrimaryPaths[0] });
 
     if (selection.kind === 'none') {
-      throw new Error(chosenPrimaryPath ? 'The chosen book is no longer in this download' : 'The download contains no supported book file');
+      throw new Error(
+        chosenPrimaryPaths.length ? 'The selected content has changed in this download' : 'The download contains no supported book file',
+      );
     }
     if (selection.kind === 'ambiguous') {
       await this.holdForChoice(download, request, selection.units);

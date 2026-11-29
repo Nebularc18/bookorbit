@@ -574,6 +574,40 @@ describe('RequestImportService.importDownload', () => {
       expect(harness.dockRepo.createUnit).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'request-7-Small Gods.epub' }), []);
     });
 
+    it('imports six selected discs in one ordered audiobook and leaves unselected audio behind', async () => {
+      const harness = await makeHarness();
+      harness.requests.findById.mockResolvedValue({ request: request({ title: 'The Reversal', mediaKind: 'audiobook' }) });
+      const folder = join(harness.bookDockPath, '..', 'downloads', 'The Reversal');
+      const discs = Array.from({ length: 6 }, (_, index) => `The Reversal CD${index + 1}`);
+      for (const disc of [...discs, 'Unrelated']) {
+        await makeFile(join(folder, disc), 'track01.mp3');
+        await makeFile(join(folder, disc), 'track02.mp3');
+      }
+      await harness.service.importDownload(download(folder));
+      const releaseUnits = harness.fulfillment.holdForReview.mock.calls[0][3].releaseUnits;
+      harness.downloads.findById.mockResolvedValue(download(folder, { status: 'needs_review', releaseUnits }));
+
+      await harness.service.importChosenUnit(7, 11, undefined, [5, 0, 4, 1, 3, 2]);
+
+      const unitDirectory = join(harness.bookDockPath, 'request-7-The Reversal');
+      expect(harness.dockRepo.createUnit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ unitDirectory, absolutePath: join(unitDirectory, discs[0]!, 'track01.mp3') }),
+        discs.flatMap((disc, index) => [
+          expect.objectContaining({ absolutePath: join(unitDirectory, disc, 'track01.mp3'), sortOrder: index * 2 }),
+          expect.objectContaining({ absolutePath: join(unitDirectory, disc, 'track02.mp3'), sortOrder: index * 2 + 1 }),
+        ]),
+      );
+      expect((await readdir(unitDirectory)).sort()).toEqual(discs);
+    });
+
+    it('rejects a combined selection for an ebook request before claiming the download', async () => {
+      const { harness } = await heldHarness();
+
+      await expect(harness.service.importChosenUnit(7, 11, undefined, [0, 1])).rejects.toMatchObject({ status: 400 });
+      expect(harness.downloads.updateIf).not.toHaveBeenCalled();
+      expect(harness.dockRepo.createUnit).not.toHaveBeenCalled();
+    });
+
     it('refuses an index that is not one of the books on offer', async () => {
       const { harness } = await heldHarness();
 
