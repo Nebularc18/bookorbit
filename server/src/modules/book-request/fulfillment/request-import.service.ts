@@ -568,8 +568,8 @@ export class RequestImportService implements OnApplicationBootstrap {
   /**
    * Where every file of the unit is going. A unit of one file keeps the flat
    * `request-<id>-<name>.epub` shape it has always had, so nothing about the ordinary single-book
-   * import changes; anything larger gets a directory of its own and keeps the original file names
-   * inside it, because the scanner recovers track order from those names.
+   * import changes. Anything larger gets a directory of its own. Combined audiobook parts use
+   * the numbered track names from the selection so subsequent scans see one audiobook.
    *
    * `taken` is how many names the caller has already lost a race for, which is where the search
    * for a free one resumes.
@@ -588,14 +588,18 @@ export class RequestImportService implements OnApplicationBootstrap {
     const unitDirectory = await this.resolveFreeName(requestId, unit.title ?? basename(unit.primaryPath), { directory: true }, taken);
     const files = unit.files.map((file) => ({
       sourcePath: join(root, file.path),
-      destPath: join(unitDirectory, this.unitDestinationName(unit, file.path)),
+      destPath: join(
+        unitDirectory,
+        file.placementName ? this.validator.sanitizeFilename(file.placementName) : this.unitDestinationName(unit, file.path),
+      ),
       sizeBytes: file.sizeBytes ?? 0,
       format: file.format,
       role: file.role,
       sortOrder: file.sortOrder,
     }));
 
-    return { unitDirectory, primaryDestPath: join(unitDirectory, this.unitDestinationName(unit, unit.primaryPath)), files };
+    const primary = files.find((file) => file.sourcePath === join(root, unit.primaryPath))!;
+    return { unitDirectory, primaryDestPath: primary.destPath, files };
   }
 
   /**
