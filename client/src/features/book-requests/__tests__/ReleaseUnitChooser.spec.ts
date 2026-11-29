@@ -19,8 +19,8 @@ function unit(overrides: Partial<ReleaseUnitChoice> = {}): ReleaseUnitChoice {
 
 const UNITS = [unit(), unit({ index: 1, title: 'Small Gods', primaryPath: 'Pack/Small Gods.epub' })]
 
-function mountChooser(units = UNITS, busy = false) {
-  return mount(ReleaseUnitChooser, { props: { units, busy } })
+function mountChooser(units = UNITS, busy = false, mediaKind: 'ebook' | 'audiobook' = 'ebook') {
+  return mount(ReleaseUnitChooser, { props: { units, busy, mediaKind } })
 }
 
 describe('ReleaseUnitChooser', () => {
@@ -58,7 +58,20 @@ describe('ReleaseUnitChooser', () => {
     await wrapper.findAll('input[type="radio"]')[1]!.setValue()
     await wrapper.get('button').trigger('click')
 
-    expect(wrapper.emitted('choose')).toEqual([[1]])
+    expect(wrapper.emitted('choose')).toEqual([[{ unitIndex: 1 }]])
+  })
+
+  it('lets an audiobook request select all six discs and import them together', async () => {
+    const discs = Array.from({ length: 6 }, (_, index) => unit({ index, mediaKind: 'audiobook', title: `The Reversal CD${index + 1}` }))
+    const wrapper = mountChooser(discs, false, 'audiobook')
+    const [selectAll, submit] = wrapper.findAll('button')
+
+    expect(submit!.attributes('disabled')).toBeDefined()
+    await selectAll!.trigger('click')
+    expect(wrapper.findAll('input[type="checkbox"]').map((input) => (input.element as HTMLInputElement).checked)).toEqual(Array(6).fill(true))
+    expect(submit!.text()).toContain('Import as one audiobook')
+    await submit!.trigger('click')
+    expect(wrapper.emitted('choose')).toEqual([[{ unitIndexes: [0, 1, 2, 3, 4, 5] }]])
   })
 
   it('disables every control while the import runs', () => {

@@ -11965,8 +11965,17 @@
       "rejectConfirm": "Reject"
     },
     "chooser": {
+      "waitingTitle": "Waiting for an import choice",
+      "waitingHint": "The download is complete and ready for selection.",
       "title": "Choose which book to import",
       "hint": "This release turned out to contain {count} separate books. The download is finished; pick the one that was requested and the rest are left behind.",
+      "partsTitle": "Choose audiobook parts",
+      "partsHint": "If these entries are parts of the same audiobook, select them to import together in disc order.",
+      "combineParts": "Combine audiobook parts",
+      "chooseBook": "Choose a single book",
+      "selectAllParts": "Select all parts",
+      "clearParts": "Clear selection",
+      "importParts": "Import as one audiobook",
       "untitled": "Untitled",
       "files": "{count, plural, one {# file} other {# files}}",
       "import": "Import this book",

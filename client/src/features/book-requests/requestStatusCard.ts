@@ -205,6 +205,14 @@ export function requestCardModel(input: RequestCardInput): RequestCardModel {
       }
       return { ...base, icon: 'filing', headline: t('bookRequests.download.status.importing'), sentence: null }
     case 'needs_review': {
+      if (request.download?.status === 'needs_review' && request.download.releaseUnits?.length) {
+        return {
+          ...base,
+          icon: 'review',
+          headline: t('bookRequests.chooser.waitingTitle'),
+          sentence: t('bookRequests.chooser.waitingHint'),
+        }
+      }
       const verification = review?.bookDockFileId !== null ? (review?.verification ?? null) : null
       return {
         ...base,

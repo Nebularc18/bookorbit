@@ -415,6 +415,32 @@ export interface ReleaseSelectionContext {
   primaryPath?: string | null;
 }
 
+export function selectAudiobookParts(plan: ReleasePlan, primaryPaths: string[], title: string): ReleaseSelection {
+  const paths = new Set(primaryPaths);
+  const parts = plan.units.filter((unit) => paths.has(unit.primaryPath));
+  if (parts.length < 2 || parts.length !== primaryPaths.length || parts.some((unit) => unit.mediaKind !== 'audiobook')) {
+    return { kind: 'none' };
+  }
+
+  let directory = parts[0]!.directory;
+  for (const part of parts) {
+    while (directory && part.directory !== directory && !part.directory.startsWith(`${directory}/`)) {
+      directory = directory.split('/').slice(0, -1).join('/');
+    }
+  }
+
+  const uniqueFiles = new Map(parts.flatMap((part) => part.files.map((file) => [file.path, file] as const)));
+  const ordered = [...uniqueFiles.values()].sort((a, b) => naturalCompare(a.path, b.path));
+  let contentFileCount = 0;
+  const files = ordered.map((file) => ({ ...file, sortOrder: file.role === 'content' ? contentFileCount++ : null }));
+  const primary = files.find((file) => file.role === 'content')!;
+  return {
+    kind: 'unit',
+    unit: { mediaKind: 'audiobook', title, directory, files, contentFileCount, sizeBytes: sumSizes(files), primaryPath: primary.path },
+    ignored: plan.units.filter((unit) => !paths.has(unit.primaryPath)),
+  };
+}
+
 export function selectReleaseUnit(plan: ReleasePlan, context: ReleaseSelectionContext = {}): ReleaseSelection {
   if (plan.units.length === 0) return { kind: 'none' };
 

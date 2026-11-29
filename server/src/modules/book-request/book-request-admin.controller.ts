@@ -357,10 +357,10 @@ export class BookRequestAdminController {
     action: AuditAction.BookRequestImport,
     resource: AuditResource.BookRequest,
     getResourceId: (req) => Number(req.params.id),
-    description: 'Chose which book to import from a multi-book release',
+    description: 'Selected what to import from a release with multiple entries',
   })
   selectReleaseUnit(@Param('id', ParseIntPipe) id: number, @Param('downloadId', ParseIntPipe) downloadId: number, @Body() dto: SelectReleaseUnitDto) {
-    return this.imports.importChosenUnit(id, downloadId, dto.unitIndex);
+    return this.imports.importChosenUnit(id, downloadId, dto.unitIndex, dto.unitIndexes);
   }
 
   /**

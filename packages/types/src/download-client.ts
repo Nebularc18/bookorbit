@@ -361,9 +361,7 @@ export interface BookRequestDownloadItem {
   uploadFilesReceived?: number | null;
 }
 
-export interface SelectReleaseUnitPayload {
-  unitIndex: number;
-}
+export type SelectReleaseUnitPayload = { unitIndex: number; unitIndexes?: never } | { unitIndex?: never; unitIndexes: number[] };
 
 /**
  * What the download client says about a torrent it is still seeding. Read live when an approver

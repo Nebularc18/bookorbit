@@ -14,7 +14,7 @@ import {
   NO_RESOLVED_REQUEST_DESTINATION,
   Permission,
 } from '@bookorbit/types'
-import type { BookRequestItem } from '@bookorbit/types'
+import type { BookRequestItem, SelectReleaseUnitPayload } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -121,8 +121,10 @@ const busy = computed(() => actions.isPending(request.value?.id))
 const mediaIcon = computed(() => requestMediaIcon(request.value?.mediaKind ?? 'ebook'))
 const authorLine = computed(() => request.value?.authors.join(', ') ?? '')
 const bookCoverSources = computed(() => (request.value ? requestBookCoverSources(request.value) : []))
-/** Non-empty only while an attempt is held because its release turned out to hold several books. */
-const releaseUnits = computed(() => request.value?.download?.releaseUnits ?? [])
+const releaseUnits = computed(() => {
+  const download = request.value?.download
+  return download?.status === 'needs_review' ? (download.releaseUnits ?? []) : []
+})
 const isHeld = computed(() => request.value?.status === 'needs_review')
 const liveProgress = computed(() => {
   if (!request.value) return null
@@ -915,11 +917,11 @@ async function handleRemoveDownload(payload: { request: BookRequestItem; downloa
   if (applyUpdate(outcome, 'bookRequests.errors.removeDownloadFailed')) toast.success(t('bookRequests.toasts.downloadRemoved'))
 }
 
-async function handleChooseReleaseUnit(unitIndex: number) {
+async function handleChooseReleaseUnit(selection: SelectReleaseUnitPayload) {
   const download = request.value?.download
   if (!request.value || !download) return
 
-  const outcome = await actions.selectReleaseUnit(request.value.id, download.id, { unitIndex })
+  const outcome = await actions.selectReleaseUnit(request.value.id, download.id, selection)
   if (applyUpdate(outcome, 'bookRequests.errors.selectUnitFailed')) toast.success(t('bookRequests.toasts.unitChosen'))
 }
 
@@ -1067,7 +1069,14 @@ async function handleFileAnyway() {
           />
 
           <!-- First, because it is the decision the hold is waiting on. -->
-          <ReleaseUnitChooser v-if="canFulfilThis && releaseUnits.length" :units="releaseUnits" :busy="busy" @choose="handleChooseReleaseUnit" />
+          <ReleaseUnitChooser
+            v-if="canFulfilThis && releaseUnits.length"
+            :key="request.download?.id"
+            :units="releaseUnits"
+            :media-kind="request.mediaKind"
+            :busy="busy"
+            @choose="handleChooseReleaseUnit"
+          />
 
           <!-- The decision inputs live here; the buttons that consume them sit in the footer. -->
           <RequestDrawerSection v-if="canDecide" :title="t('bookRequests.detail.decideTitle')">
@@ -1133,7 +1142,12 @@ async function handleFileAnyway() {
             <p v-if="targetLibraryId === null" class="mt-2.5 text-[13px] text-muted-foreground">{{ t('bookRequests.detail.destinationRequired') }}</p>
           </RequestDrawerSection>
 
-          <RequestReviewPanel v-if="isHeld && review" :review="review" :cover-url="reviewCoverUrl" :can-manage="canFulfilThis" />
+          <RequestReviewPanel
+            v-if="isHeld && review && !releaseUnits.length"
+            :review="review"
+            :cover-url="reviewCoverUrl"
+            :can-manage="canFulfilThis"
+          />
 
           <RequestDrawerSection v-if="request.download" :title="t('bookRequests.detail.releaseSection')">
             <p class="text-sm font-medium [overflow-wrap:anywhere] text-foreground">{{ request.download.releaseTitle }}</p>

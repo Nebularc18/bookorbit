@@ -198,7 +198,7 @@ export class BookRequestSelfFulfilController {
     action: AuditAction.BookRequestImport,
     resource: AuditResource.BookRequest,
     getResourceId: (req) => Number(req.params.id),
-    description: 'Chose which book to import from their own multi-book release',
+    description: 'Selected what to import from their own release with multiple entries',
   })
   async selectReleaseUnit(
     @Param('id', ParseIntPipe) id: number,
@@ -207,6 +207,6 @@ export class BookRequestSelfFulfilController {
     @CurrentUser() user: RequestUser,
   ) {
     await this.service.assertCanFulfil(id, user);
-    return this.imports.importChosenUnit(id, downloadId, dto.unitIndex);
+    return this.imports.importChosenUnit(id, downloadId, dto.unitIndex, dto.unitIndexes);
   }
 }
