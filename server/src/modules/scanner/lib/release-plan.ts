@@ -34,6 +34,7 @@ export interface ReleaseFileInput {
 
 export interface ReleasePlanFile {
   path: string;
+  placementName?: string;
   sizeBytes: number | null;
   format: string | null;
   role: FileRole;
@@ -431,8 +432,16 @@ export function selectAudiobookParts(plan: ReleasePlan, primaryPaths: string[], 
 
   const uniqueFiles = new Map(parts.flatMap((part) => part.files.map((file) => [file.path, file] as const)));
   const ordered = [...uniqueFiles.values()].sort((a, b) => naturalCompare(a.path, b.path));
+  const ordinalWidth = Math.max(3, String(ordered.length).length);
   let contentFileCount = 0;
-  const files = ordered.map((file) => ({ ...file, sortOrder: file.role === 'content' ? contentFileCount++ : null }));
+  const files = ordered.map((file) => {
+    if (file.role !== 'content') return { ...file, sortOrder: null };
+    const sortOrder = contentFileCount++;
+    const track = file.path.split('/').pop()!;
+    // A scanner can rediscover the original subfolders as separate books. Number the flat tracks to keep their disc order.
+    const placementName = `${String(contentFileCount).padStart(ordinalWidth, '0')} - ${track}`;
+    return { ...file, sortOrder, placementName };
+  });
   const primary = files.find((file) => file.role === 'content')!;
   return {
     kind: 'unit',

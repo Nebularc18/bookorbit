@@ -580,8 +580,8 @@ describe('RequestImportService.importDownload', () => {
       const folder = join(harness.bookDockPath, '..', 'downloads', 'The Reversal');
       const discs = Array.from({ length: 6 }, (_, index) => `The Reversal CD${index + 1}`);
       for (const disc of [...discs, 'Unrelated']) {
-        await makeFile(join(folder, disc), 'track01.mp3');
-        await makeFile(join(folder, disc), 'track02.mp3');
+        await makeFile(join(folder, disc), 'track01.mp3', `${disc} track one`);
+        await makeFile(join(folder, disc), 'track02.mp3', `${disc} track two`);
       }
       await harness.service.importDownload(download(folder));
       const releaseUnits = harness.fulfillment.holdForReview.mock.calls[0][3].releaseUnits;
@@ -590,14 +590,17 @@ describe('RequestImportService.importDownload', () => {
       await harness.service.importChosenUnit(7, 11, undefined, [5, 0, 4, 1, 3, 2]);
 
       const unitDirectory = join(harness.bookDockPath, 'request-7-The Reversal');
+      const filenames = discs.flatMap((_, index) => [
+        `${String(index * 2 + 1).padStart(3, '0')} - track01.mp3`,
+        `${String(index * 2 + 2).padStart(3, '0')} - track02.mp3`,
+      ]);
       expect(harness.dockRepo.createUnit).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ unitDirectory, absolutePath: join(unitDirectory, discs[0]!, 'track01.mp3') }),
-        discs.flatMap((disc, index) => [
-          expect.objectContaining({ absolutePath: join(unitDirectory, disc, 'track01.mp3'), sortOrder: index * 2 }),
-          expect.objectContaining({ absolutePath: join(unitDirectory, disc, 'track02.mp3'), sortOrder: index * 2 + 1 }),
-        ]),
+        expect.objectContaining({ unitDirectory, absolutePath: join(unitDirectory, filenames[0]!) }),
+        filenames.map((filename, index) => expect.objectContaining({ absolutePath: join(unitDirectory, filename), sortOrder: index })),
       );
-      expect((await readdir(unitDirectory)).sort()).toEqual(discs);
+      expect((await readdir(unitDirectory)).sort()).toEqual(filenames);
+      const contents = await Promise.all(filenames.map((filename) => readFile(join(unitDirectory, filename), 'utf8')));
+      expect(contents).toEqual(discs.flatMap((disc) => [`${disc} track one`, `${disc} track two`]));
     });
 
     it('rejects a combined selection for an ebook request before claiming the download', async () => {
