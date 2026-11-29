@@ -1,8 +1,10 @@
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
+import { i18n } from '@/i18n'
 import { offerLinkedEditionsRead } from './offerLinkedEditionsRead'
 import type { BookCard, CustomMetadataBookValue, ReadStatus } from '@bookorbit/types'
+import { savePersonalRating } from '../lib/personal-rating'
 import type { ColumnId } from './tableColumnSchema'
 import { COLUMN_DEF_MAP, isCustomColumnId, parseCustomFieldId } from './tableColumnSchema'
 
@@ -13,7 +15,6 @@ const METADATA_FIELD_MAP: Partial<Record<ColumnId, string>> = {
   seriesIndex: 'seriesIndex',
   publishedYear: 'publishedYear',
   language: 'language',
-  rating: 'rating',
   genres: 'genres',
   tags: 'tags',
   subtitle: 'subtitle',
@@ -103,6 +104,9 @@ export function useTableCellEditor() {
         }
         onSuccess({ readStatus: updatedReadStatus })
         if (status === 'read' && updatedReadStatus?.status === 'read') void offerLinkedEditionsRead(bookId)
+      } else if (columnId === 'rating') {
+        const { rating, ratingExact } = await savePersonalRating(bookId, newValue as number | null)
+        onSuccess({ rating, ratingExact: ratingExact ?? null })
       } else if (isCustomColumnId(columnId)) {
         const fieldId = parseCustomFieldId(columnId)
         if (fieldId === null) {
@@ -150,7 +154,7 @@ export function useTableCellEditor() {
       }
       if (activeCellKey.value === sourceCellKey) cancelCellIfActive(bookId, columnId)
     } catch (err) {
-      toast.error(getToastErrorMessage(err))
+      toast.error(columnId === 'rating' ? i18n.global.t('book.bulkActions.ratingFailed') : getToastErrorMessage(err))
       if (activeCellKey.value === sourceCellKey) cancelCellIfActive(bookId, columnId)
     } finally {
       isSaving.value = false

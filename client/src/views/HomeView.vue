@@ -554,6 +554,7 @@ const {
   handleImportPresetBackup,
   selectedIds,
   selectedCount,
+  readOnlySelection,
   canEditSelectionMetadata,
   mergeSelection,
   mergeOpen,
@@ -1050,6 +1051,7 @@ defineOptions({ name: 'HomeView' })
               :allow-move-to-library="true"
               @action="handleBookAction(book, $event)"
               @select="handleSelect(book.id, $event)"
+              @update:book="handleTableBookUpdate"
             />
           </div>
 
@@ -1135,6 +1137,7 @@ defineOptions({ name: 'HomeView' })
     </Transition>
 
     <SelectionActionBar
+      :read-only-selection="readOnlySelection"
       :metadata-editable="canEditSelectionMetadata"
       :visible="selectionMode"
       :count="querySelection ? querySelection.total : selectedCount"
