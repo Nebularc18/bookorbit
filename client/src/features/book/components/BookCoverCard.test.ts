@@ -402,15 +402,25 @@ describe('BookCoverCard', () => {
       expect(mockRouterPush).toHaveBeenCalledExactlyOnceWith({ name: 'reader', params: { bookId: 1, fileId: 11 }, query: { format: 'm4b' } })
     })
 
-    it('offers available versions from the dashboard primary action instead of opening details', async () => {
-      const files = [makeFile({ id: 10, format: 'epub', role: 'primary' }), makeFile({ id: 11, format: 'm4b', role: 'content' })]
-      const wrapper = mountCard({ book: makeBook({ files }), quickOpen: 'auto' })
+    it.each([
+      { view: 'Libraries', quickOpen: undefined, primaryFormat: 'epub' },
+      { view: 'the dashboard', quickOpen: 'auto', primaryFormat: 'm4b' },
+    ] as const)('offers reading and listening from the primary action in $view', async ({ quickOpen, primaryFormat }) => {
+      const otherFormat = primaryFormat === 'epub' ? 'm4b' : 'epub'
+      const files = [makeFile({ id: 10, format: primaryFormat, role: 'primary' }), makeFile({ id: 11, format: otherFormat, role: 'content' })]
+      const wrapper = mountCard({ book: makeBook({ files }), quickOpen })
 
-      await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click')
+      const action = wrapper.get('[data-testid="grid-card-primary-action"]')
+      expect(action.attributes('aria-label')).toBe('Read or listen')
+      expect(action.get('[data-testid="grid-card-primary-label"]').text()).toBe('Read or listen')
+      await action.trigger('click')
       await flushPromises()
 
-      expect(wrapper.getComponent(BookReaderChoiceDialog).props('files')).toEqual(files)
+      const dialog = wrapper.getComponent(BookReaderChoiceDialog)
+      expect(dialog.props('files')).toEqual(files)
       expect(mockRouterPush).not.toHaveBeenCalled()
+      dialog.vm.$emit('select', files[1]!)
+      expect(mockRouterPush).toHaveBeenCalledExactlyOnceWith({ name: 'reader', params: { bookId: 1, fileId: 11 }, query: { format: otherFormat } })
       wrapper.unmount()
     })
 

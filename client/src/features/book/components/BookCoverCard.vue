@@ -465,6 +465,13 @@ async function handleSetStatus(status: ReadStatus) {
 
 const mediaReaderFile = computed(() => (props.mediaKind && !props.quickOpen ? primaryFile.value : null))
 const canOpenPrimaryFile = computed(() => !isMissing.value && (mediaReaderFile.value != null || readerChoices.value.length > 0))
+const canReadOrListen = computed(
+  () =>
+    (!props.quickOpen || props.quickOpen === 'auto') &&
+    !mediaReaderFile.value &&
+    readerChoices.value.some(isAudioFile) &&
+    readerChoices.value.some((file) => !isAudioFile(file)),
+)
 const dockListens = computed(() => props.quickOpen === 'listen' || (props.quickOpen !== 'read' && isAudiobook.value))
 const isUnderway = computed(() => {
   const progress = props.book.readingProgress
@@ -475,14 +482,18 @@ const dockAction = computed<CardDockAction>(() => {
   if (!canOpenPrimaryFile.value) {
     return { icon: BookText, label: t('book.actions.details'), ariaLabel: t('book.actions.bookDetails'), progress: null, progressLabel: null }
   }
+  const progress = isUnderway.value ? props.book.readingProgress! : null
+  const progressLabel = progress === null ? null : formatPercent(progress / 100)
+  if (canReadOrListen.value) {
+    const label = t('book.actions.readOrListen')
+    return { icon: BookOpen, label, ariaLabel: label, progress, progressLabel }
+  }
   const icon = dockListens.value ? Play : BookOpen
   if (localReadStatus.value === 'read') {
     return dockListens.value
       ? { icon, label: t('book.actions.listen'), ariaLabel: t('book.card.dock.listenAgain'), progress: null, progressLabel: null }
       : { icon, label: t('book.actions.read'), ariaLabel: t('book.card.dock.readAgain'), progress: null, progressLabel: null }
   }
-  const progress = isUnderway.value ? props.book.readingProgress! : null
-  const progressLabel = progress === null ? null : formatPercent(progress / 100)
   if (dockListens.value) {
     return progress === null && props.quickOpen !== 'listen'
       ? { icon, label: t('book.actions.listen'), ariaLabel: t('book.actions.startListening'), progress, progressLabel }

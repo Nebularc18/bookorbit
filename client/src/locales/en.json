@@ -7241,6 +7241,7 @@
     "actions": {
       "read": "Read",
       "listen": "Listen",
+      "readOrListen": "Read or listen",
       "chooseVersionDescription": "Which version would you like to read or listen to?",
       "startReading": "Start reading",
       "continueReading": "Continue reading",
