@@ -210,7 +210,7 @@ export function requestCardModel(input: RequestCardInput): RequestCardModel {
           ...base,
           icon: 'review',
           headline: t('bookRequests.chooser.waitingTitle'),
-          sentence: t('bookRequests.chooser.waitingHint'),
+          sentence: t('bookRequests.chooser.cardSentence', { count: request.download.releaseUnits.length }),
         }
       }
       const verification = review?.bookDockFileId !== null ? (review?.verification ?? null) : null
