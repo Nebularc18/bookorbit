@@ -1212,6 +1212,20 @@
       "when": 1795988839981,
       "tag": "0173_add_library_read_only_and_half_star_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796078456240,
+      "tag": "0174_add_user_achievement_resets",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796172406887,
+      "tag": "0175_add_ai_quota_waits",
+      "breakpoints": true
     }
   ]
 }

@@ -60,6 +60,7 @@ import { PluginInstallService } from './indexers/plugins/plugin-install.service'
 import { PluginUpdateService } from './indexers/plugins/plugin-update.service';
 import { IndexerRepository } from './indexers/indexer.repository';
 import { IndexerSearchService } from './indexers/indexer-search.service';
+import { ReleaseCoverService } from './indexers/release-cover.service';
 import { TorznabAdapter } from './indexers/adapters/torznab.adapter';
 import { NewznabAdapter } from './indexers/adapters/newznab.adapter';
 import { BookRequestDownloadRepository } from './fulfillment/book-request-download.repository';
@@ -160,6 +161,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     PluginLoaderService,
     IndexerCredentialStore,
     IndexerSearchService,
+    ReleaseCoverService,
     IndexerKeepaliveService,
     IndexerOperationLock,
     TorznabAdapter,
