@@ -141,13 +141,31 @@ export class AiJobRepository {
   ) {}
 
   /** Null when the subject already has an unfinished job. */
-  async create(values: Omit<NewAiJobRow, 'status'>): Promise<AiJobRow | null> {
-    const [row] = await this.db
-      .insert(aiJobs)
-      .values({ ...values, status: 'queued' })
-      .onConflictDoNothing()
-      .returning();
-    return this.announce(row ?? null, 'state');
+  async create(values: Omit<NewAiJobRow, 'status'>, onlyWithoutArtifact = false): Promise<AiJobRow | null> {
+    const created = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ai_job.create:${values.feature}`}), hashtext(${values.subjectKey}))`);
+      if (onlyWithoutArtifact) {
+        const [active] = await tx
+          .select({ id: aiJobs.id })
+          .from(aiJobs)
+          .where(and(eq(aiJobs.feature, values.feature), eq(aiJobs.subjectKey, values.subjectKey), inArray(aiJobs.status, UNFINISHED)))
+          .limit(1);
+        if (active) return null;
+        const [artifact] = await tx
+          .select({ key: aiArtifacts.subjectKey })
+          .from(aiArtifacts)
+          .where(and(eq(aiArtifacts.feature, values.feature), eq(aiArtifacts.subjectKey, values.subjectKey)))
+          .limit(1);
+        if (artifact) return null;
+      }
+      const [row] = await tx
+        .insert(aiJobs)
+        .values({ ...values, status: 'queued' })
+        .onConflictDoNothing()
+        .returning();
+      return row ?? null;
+    });
+    return this.announce(created, 'state');
   }
 
   async findByIds(ids: readonly string[]): Promise<AiJobRow[]> {
@@ -325,7 +343,7 @@ export class AiJobRepository {
   }
 
   /** Marks the job completed and replaces the subject's artifact in one transaction, or does neither. */
-  async complete(id: string, owner: string, artifact: Omit<NewAiArtifactRow, 'jobId' | 'builtAt'>): Promise<AiJobRow | null> {
+  async complete(id: string, owner: string, artifact: Omit<NewAiArtifactRow, 'jobId' | 'builtAt' | 'copyOf' | 'origin'>): Promise<AiJobRow | null> {
     const completed = await this.db.transaction(async (tx) => {
       const now = new Date();
       const [row] = await tx
@@ -334,7 +352,7 @@ export class AiJobRepository {
         .where(this.runningFor(id, owner))
         .returning();
       if (!row) return null;
-      const values = { ...artifact, jobId: id, builtAt: now };
+      const values = { ...artifact, jobId: id, builtAt: now, copyOf: null, origin: null };
       await tx
         .insert(aiArtifacts)
         .values(values)

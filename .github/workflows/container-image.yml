@@ -113,6 +113,8 @@ jobs:
           build-args: APP_VERSION=${{ needs.prepare.outputs.release_tag }}
           labels: |
             org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
+          # Fetch current OS security updates for every image scan.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=container-image-yml-amd64
           cache-to: type=gha,mode=max,scope=container-image-yml-amd64
 
@@ -168,6 +170,8 @@ jobs:
           build-args: APP_VERSION=${{ needs.prepare.outputs.release_tag }}
           labels: |
             org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
+          # Fetch current OS security updates for every image scan.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=container-image-yml-arm64
           cache-to: type=gha,mode=max,scope=container-image-yml-arm64
 
@@ -270,6 +274,8 @@ jobs:
           build-args: APP_VERSION=${{ needs.prepare.outputs.release_tag }}
           labels: |
             org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
+          # Fetch current OS security updates for every image scan.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=worker-image-amd64
           cache-to: type=gha,mode=max,scope=worker-image-amd64
 
@@ -325,6 +331,8 @@ jobs:
           build-args: APP_VERSION=${{ needs.prepare.outputs.release_tag }}
           labels: |
             org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
+          # Fetch current OS security updates for every image scan.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=worker-image-arm64
           cache-to: type=gha,mode=max,scope=worker-image-arm64
 

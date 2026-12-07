@@ -101,6 +101,7 @@ export const SERVER_FEATURES = [
    * `storyGuides`.
    */
   "story-guides",
+  "bulk-book-generation",
   /**
    * `GET /mobile/books/files/:fileId/story-guide/fixes` pages the fixes made to a text's story guide
    * for everyone by revision cursor, with the ones that find no target marked, and
@@ -169,6 +170,20 @@ export const SERVER_FEATURES = [
   "half-star-ratings",
   /** Book filters accept `narrator`; `GET /metadata/narrators` suggests visible narrator names. */
   "narrator-filter",
+  /**
+   * A story guide is carried to the other copies of its book: other formats, other editions, a file
+   * that replaced another. Its status carries `guide.origin`, `guide.source` and `guide.copies`, and
+   * `offer` for one that fits only in part, answered by `POST /books/:bookId/story-guide/match`.
+   * `DELETE /books/:bookId/story-guide` removes it from every copy, or with `copies=this` from one.
+   */
+  "story-guide-copies",
+  "story-guide-files",
+  /**
+   * `guide.counts` on `GET /books/:bookId/story-guide` says how many people, places, terms, ties and
+   * chapter summaries a guide holds, to anyone who can see the book; book cards carry
+   * `hasStoryGuide` for a book that has one; and `story-guide` is a card overlay a person may turn on.
+   */
+  "story-guide-counts",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

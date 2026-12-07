@@ -385,7 +385,7 @@ export class HardcoverRepository {
         status: includeUnread ? sql<string>`coalesce(${schema.userBookStatus.status}, 'unread')` : schema.userBookStatus.status,
         startedAt: schema.userBookStatus.startedAt,
         finishedAt: schema.userBookStatus.finishedAt,
-        rating: schema.userBookRatings.rating,
+        rating: sql<number | null>`coalesce(${schema.userBookRatings.ratingExact}, ${schema.userBookRatings.rating})`,
         readingProgress: textProgress.percentage,
         textFormat: textProgress.format,
         textReadAt: textProgress.lastReadAt,
