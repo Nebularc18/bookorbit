@@ -1226,6 +1226,62 @@
       "when": 1796172406887,
       "tag": "0175_add_ai_quota_waits",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796231650978,
+      "tag": "0176_add_import_annotation_origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796247499012,
+      "tag": "0177_preserve_hardcover_half_star_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796247908441,
+      "tag": "0178_close_series_with_unplaced_books",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796264385797,
+      "tag": "0179_add_story_guide_copies",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796268036029,
+      "tag": "0180_add_story_guide_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796272041233,
+      "tag": "0181_add_story_guide_import_batches",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796489282980,
+      "tag": "0182_add_book_generation_bulk_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796537781883,
+      "tag": "0183_add_read_aloud_audio_source_map",
+      "breakpoints": true
     }
   ]
 }
