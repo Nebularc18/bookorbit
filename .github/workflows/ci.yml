@@ -753,6 +753,8 @@ jobs:
           push: false
           tags: bookorbit-ci:${{ matrix.image }}-${{ matrix.arch }}
           build-args: APP_VERSION=ci-${{ github.sha }}
+          # Fetch current OS security updates for every image scan.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.cache_scope }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}-${{ matrix.arch }}
 
