@@ -1,8 +1,8 @@
-import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
+import { createHash, createPublicKey, type JsonWebKeyInput, randomUUID, verify } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import type { IndexerPlugin, PluginUpdateManifest } from '@bookorbit/plugin-api';
+import type { IndexerPlugin, PluginUpdateChannel, PluginUpdateManifest } from '@bookorbit/plugin-api';
 import type { PluginInstallResult, PluginUpdateReview, PluginUpdateStatus } from '@bookorbit/types';
 
 import { safeFetch } from '../../../../common/utils/safe-fetch';
@@ -181,7 +181,7 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
     const source = response.body;
     const digest = sha256(source);
     if (digest !== manifest.sha256) throw new BadRequestException('The downloaded plugin does not match the digest in its update manifest');
-    if (!verifySignature(source, manifest.signature, plugin.update.ed25519PublicKey)) {
+    if (!verifySignatures(source, manifest, plugin.update)) {
       throw new BadRequestException('The downloaded plugin does not have a valid publisher signature');
     }
     return { manifest, source };
@@ -318,7 +318,14 @@ function isManifest(value: unknown, expectedType: string): value is PluginUpdate
     return false;
   if (typeof manifest.sourceUrl !== 'string' || !isHttpsUrl(manifest.sourceUrl)) return false;
   if (typeof manifest.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.sha256)) return false;
-  return typeof manifest.signature === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(manifest.signature);
+  if (typeof manifest.signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(manifest.signature)) return false;
+  if (
+    manifest.mlDsa65Signature !== undefined &&
+    (typeof manifest.mlDsa65Signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(manifest.mlDsa65Signature))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function assertCandidateMatches(plugin: IndexerPlugin, manifest: PluginUpdateManifest, type: string, version?: string): void {
@@ -326,9 +333,30 @@ function assertCandidateMatches(plugin: IndexerPlugin, manifest: PluginUpdateMan
   if (version !== manifest.version) throw new BadRequestException('The update source version does not match its manifest');
 }
 
-function verifySignature(source: string, signature: string, publicKey: string): boolean {
+function verifySignatures(source: string, manifest: PluginUpdateManifest, channel: PluginUpdateChannel): boolean {
+  if (!verifyEd25519Signature(source, manifest.signature, channel.ed25519PublicKey)) {
+    return false;
+  }
+  if (channel.mlDsa65PublicKey !== undefined) {
+    if (!manifest.mlDsa65Signature) return false;
+    return verifyMlDsa65Signature(source, manifest.mlDsa65Signature, channel.mlDsa65PublicKey);
+  }
+  return true;
+}
+
+function verifyEd25519Signature(source: string, signature: string, publicKey: string): boolean {
   try {
     const key = createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' });
+    return verify(null, Buffer.from(source), key, Buffer.from(signature, 'base64'));
+  } catch {
+    return false;
+  }
+}
+
+function verifyMlDsa65Signature(source: string, signature: string, publicKey: string): boolean {
+  try {
+    const jwk = { kty: 'AKP', alg: 'ML-DSA-65', pub: publicKey } as JsonWebKeyInput['key'];
+    const key = createPublicKey({ key: jwk, format: 'jwk' });
     return verify(null, Buffer.from(source), key, Buffer.from(signature, 'base64'));
   } catch {
     return false;

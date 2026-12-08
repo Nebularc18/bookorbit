@@ -126,6 +126,14 @@ describe('PluginInstallService', () => {
         { update: "{ manifestUrl: 'https://updates.example/plugin.json', ed25519PublicKey: 'short' }" },
         /public key/i,
       ],
+      [
+        'an invalid ML-DSA-65 update public key',
+        {
+          update:
+            "{ manifestUrl: 'https://updates.example/plugin.json', ed25519PublicKey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', mlDsa65PublicKey: 'short' }",
+        },
+        /ML-DSA-65/i,
+      ],
       ['no label', { label: "''" }, /label/i],
       ['no search function', { search: 'OMIT' }, /search/i],
       ['no test function', { test: 'OMIT' }, /test/i],

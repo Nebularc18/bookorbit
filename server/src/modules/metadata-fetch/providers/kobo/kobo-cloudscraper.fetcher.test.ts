@@ -57,6 +57,9 @@ describe('fetchKoboHtmlWithCloudscraper', () => {
         deadlineSec: 29,
       }),
     );
+
+    const script = execFileMock.mock.calls[0]?.[1]?.[1];
+    expect(script).not.toContain('ecdhCurve');
   });
 
   it('falls back to the next Python candidate when the first is unavailable', async () => {

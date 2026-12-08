@@ -130,6 +130,58 @@ describe('PluginUpdateService', () => {
     expect(installer.inspect).not.toHaveBeenCalled();
   });
 
+  it('verifies both Ed25519 and ML-DSA-65 signatures when the plugin declares mlDsa65PublicKey', async () => {
+    const mlDsa = generateKeyPairSync('ml-dsa-65');
+    const mlDsaJwk = mlDsa.publicKey.export({ format: 'jwk' }) as { pub: string };
+    plugin.update = { ...plugin.update!, mlDsa65PublicKey: mlDsaJwk.pub };
+    manifest.mlDsa65Signature = sign(null, Buffer.from(SOURCE), mlDsa.privateKey).toString('base64');
+
+    const review = await service.inspect('demo');
+
+    expect(review).toMatchObject({ type: 'demo', version: '1.1.0', verified: true });
+    expect(installer.inspect).toHaveBeenCalledWith(SOURCE);
+  });
+
+  it('refuses source missing mlDsa65Signature when the plugin declares mlDsa65PublicKey', async () => {
+    const mlDsa = generateKeyPairSync('ml-dsa-65');
+    const mlDsaJwk = mlDsa.publicKey.export({ format: 'jwk' }) as { pub: string };
+    plugin.update = { ...plugin.update!, mlDsa65PublicKey: mlDsaJwk.pub };
+
+    await expect(service.inspect('demo')).rejects.toThrow('valid publisher signature');
+    expect(installer.inspect).not.toHaveBeenCalled();
+  });
+
+  it('refuses source with an invalid mlDsa65Signature when the plugin declares mlDsa65PublicKey', async () => {
+    const mlDsa = generateKeyPairSync('ml-dsa-65');
+    const mlDsaJwk = mlDsa.publicKey.export({ format: 'jwk' }) as { pub: string };
+    plugin.update = { ...plugin.update!, mlDsa65PublicKey: mlDsaJwk.pub };
+    manifest.mlDsa65Signature = Buffer.alloc(3309).toString('base64');
+
+    await expect(service.inspect('demo')).rejects.toThrow('valid publisher signature');
+    expect(installer.inspect).not.toHaveBeenCalled();
+  });
+
+  it('refuses source with an invalid Ed25519 signature even when mlDsa65Signature is valid', async () => {
+    const mlDsa = generateKeyPairSync('ml-dsa-65');
+    const mlDsaJwk = mlDsa.publicKey.export({ format: 'jwk' }) as { pub: string };
+    plugin.update = { ...plugin.update!, mlDsa65PublicKey: mlDsaJwk.pub };
+    manifest.signature = Buffer.alloc(64).toString('base64');
+    manifest.mlDsa65Signature = sign(null, Buffer.from(SOURCE), mlDsa.privateKey).toString('base64');
+
+    await expect(service.inspect('demo')).rejects.toThrow('valid publisher signature');
+    expect(installer.inspect).not.toHaveBeenCalled();
+  });
+
+  it('accepts a dual-signed manifest when the installed plugin only declares ed25519PublicKey', async () => {
+    const mlDsa = generateKeyPairSync('ml-dsa-65');
+    manifest.mlDsa65Signature = sign(null, Buffer.from(SOURCE), mlDsa.privateKey).toString('base64');
+
+    const review = await service.inspect('demo');
+
+    expect(review).toMatchObject({ type: 'demo', version: '1.1.0', verified: true });
+    expect(installer.inspect).toHaveBeenCalledWith(SOURCE);
+  });
+
   it('installs immediately when signed automatic updates are enabled', async () => {
     const status = await service.setAutomatic('demo', true);
 

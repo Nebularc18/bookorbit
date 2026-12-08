@@ -38,6 +38,11 @@ export interface PluginUpdateChannel {
   manifestUrl: string;
   /** Base64url-encoded raw Ed25519 public key used to verify every downloaded plugin file. */
   ed25519PublicKey: string;
+  /**
+   * Optional base64url-encoded raw ML-DSA-65 public key. When declared, downloaded plugin files
+   * must carry both a valid Ed25519 signature and a valid ML-DSA-65 signature.
+   */
+  mlDsa65PublicKey?: string;
 }
 
 /** Contents of the JSON document at `PluginUpdateChannel.manifestUrl`. */
@@ -49,6 +54,8 @@ export interface PluginUpdateManifest {
   sha256: string;
   /** Base64 Ed25519 signature of the exact plugin source bytes. */
   signature: string;
+  /** Base64 ML-DSA-65 signature of the exact plugin source bytes. Required when the plugin declares `mlDsa65PublicKey`. */
+  mlDsa65Signature?: string;
 }
 
 /** What a request is looking for, already normalised by BookOrbit. */
