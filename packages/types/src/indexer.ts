@@ -144,6 +144,7 @@ export interface IndexerSettingsField {
 export interface PluginUpdateChannel {
   manifestUrl: string;
   ed25519PublicKey: string;
+  mlDsa65PublicKey?: string;
 }
 
 export type PluginUpdateState = "unsupported" | "unchecked" | "current" | "available" | "custom" | "failed";

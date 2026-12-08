@@ -96,6 +96,12 @@ function assertUpdateChannel(value: unknown): asserts value is PluginUpdateChann
   if (typeof update.ed25519PublicKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(update.ed25519PublicKey)) {
     throw new Error('its update public key must be a base64url-encoded Ed25519 key');
   }
+  if (
+    update.mlDsa65PublicKey !== undefined &&
+    (typeof update.mlDsa65PublicKey !== 'string' || !/^[A-Za-z0-9_-]{2603}$/.test(update.mlDsa65PublicKey))
+  ) {
+    throw new Error('its update ML-DSA-65 public key must be a base64url-encoded ML-DSA-65 key');
+  }
 }
 
 function isPluginVersion(version: string): boolean {

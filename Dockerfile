@@ -55,6 +55,9 @@ RUN mkdir -p /deploy/migrations && cp -r /app/server/src/db/migrations/. /deploy
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
 
+# Hybrid ML-KEM TLS groups and ML-DSA plugin signatures require OpenSSL 3.5+.
+RUN node -e 'const [major, minor] = process.versions.openssl.split(".").map(Number); if (major < 3 || (major === 3 && minor < 5)) { console.error(`OpenSSL >= 3.5 required for post-quantum TLS and signatures, got ${process.versions.openssl}`); process.exit(1); }'
+
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 ENV KOBO_CLOUDSCRAPER_PYTHON=/opt/bookorbit-python/bin/python
