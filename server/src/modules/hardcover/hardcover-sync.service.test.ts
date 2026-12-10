@@ -98,6 +98,8 @@ const readingBook = {
   progress: 42,
 };
 
+const missingRecord = { error: 'Record not found. Was it deleted?' };
+
 describe('HardcoverSyncService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1563,6 +1565,51 @@ describe('HardcoverSyncService', () => {
       expect(mockClient.query).not.toHaveBeenCalledWith(1, 'tok', expect.stringContaining('mutation InsertUserBookRead'), expect.anything());
     });
 
+    it('replaces a deleted linked read and syncs the audiobook dates and progress', async () => {
+      mockRepo.findBookSyncData.mockResolvedValue({ ...readingBook, format: 'm4b' });
+      mockRepo.findReadingAttempts.mockResolvedValue([linked(2, 555, { startedOn: '2024-01-01' })]);
+      mockRepo.findClaimedHardcoverReadIds.mockResolvedValue([555]);
+      arrange([]);
+      mockMatchService.matchBook.mockResolvedValue({ ...match, editionAudioSeconds: 10000 });
+      mockClient.query.mockResolvedValueOnce({ user_book_reads: [] }).mockResolvedValueOnce({ update_user_book_read: missingRecord });
+      insertRead(556);
+
+      await expect(makeService().syncBook(1, 1)).resolves.toBe('synced');
+
+      expect(mockRepo.unlinkReadingAttempt).toHaveBeenCalledExactlyOnceWith(1, 2, 555);
+      expect(linkCalls()).toEqual([[1, 2, 556]]);
+      expect(mockClient.query).toHaveBeenLastCalledWith(1, 'tok', expect.stringContaining('mutation InsertUserBookRead'), {
+        userBookId: 55,
+        object: { started_at: '2024-01-01', progress_seconds: 4200, edition_id: 20 },
+      });
+      expect(mockRepo.upsertBookState).toHaveBeenCalledWith(expect.objectContaining({ hardcoverReadId: 556, syncError: null }));
+    });
+
+    it('adopts another matching read when the first disappears after discovery', async () => {
+      mockRepo.findBookSyncData.mockResolvedValue(readingBook);
+      mockRepo.findReadingAttempts.mockResolvedValue([attempt(2, { startedOn: '2024-01-01' })]);
+      arrange([
+        { id: 778, started_at: '2024-01-01', finished_at: null, progress_pages: null },
+        { id: 777, started_at: '2024-01-01', finished_at: null, progress_pages: null },
+      ]);
+      mockClient.query.mockResolvedValueOnce({ update_user_book_read: missingRecord });
+      updateRead(777);
+
+      await expect(makeService().syncBook(1, 1)).resolves.toBe('synced');
+
+      expect(mockRepo.unlinkReadingAttempt).toHaveBeenCalledExactlyOnceWith(1, 2, 778);
+      expect(linkCalls()).toEqual([
+        [1, 2, 778],
+        [1, 2, 777],
+      ]);
+      expect(mockClient.query).toHaveBeenLastCalledWith(
+        1,
+        'tok',
+        expect.stringContaining('mutation UpdateUserBookRead'),
+        expect.objectContaining({ id: 777 }),
+      );
+    });
+
     it('claims a candidate locally before editing it on Hardcover', async () => {
       mockRepo.findBookSyncData.mockResolvedValue(readingBook);
       mockRepo.findBookState.mockResolvedValue(undefined);
@@ -2045,6 +2092,44 @@ describe('HardcoverSyncService', () => {
       expect(mockClient.query).toHaveBeenCalledTimes(2);
       expect(mockClient.query).not.toHaveBeenCalledWith(1, 'tok', expect.stringContaining('InsertUserBook'), expect.anything());
       expect(mockClient.query).not.toHaveBeenCalledWith(1, 'tok', expect.stringContaining('UpdateUserBook('), expect.anything());
+    });
+
+    it.each(['status update', 'progress-only sync'])('refreshes a missing library entry during a %s', async (operation) => {
+      const progressOnly = operation === 'progress-only sync';
+      mockSettingsService.getTokenForUser.mockResolvedValue('tok');
+      mockRepo.findBookSyncData.mockResolvedValue(readingBook);
+      mockRepo.findBookState.mockResolvedValue({
+        hardcoverBookId: 10,
+        hardcoverEditionId: 20,
+        hardcoverUserBookId: 55,
+        lastSyncedAt: new Date('2024-01-01'),
+        lastSyncedStatus: 'reading',
+        lastSyncedProgress: 15,
+        lastSyncedRating: null,
+        syncError: progressOnly ? null : missingRecord.error,
+      });
+      mockMatchService.matchBook.mockResolvedValue({ hardcoverBookId: 10, hardcoverEditionId: 20, editionPages: 300, matchMethod: 'cached' });
+      if (progressOnly) {
+        mockClient.query.mockResolvedValueOnce({ user_book_reads: [] }).mockResolvedValueOnce({ insert_user_book_read: missingRecord });
+        mockClient.query.mockResolvedValueOnce({ insert_user_book: { user_book: { id: 56 } } });
+      } else {
+        mockClient.query.mockResolvedValueOnce({ update_user_book: missingRecord });
+        mockClient.query.mockResolvedValueOnce({ insert_user_book: { user_book: null } }).mockResolvedValueOnce({ me: { user_books: [{ id: 56 }] } });
+      }
+      mockClient.query
+        .mockResolvedValueOnce({ update_user_book: { user_book: { id: 56 } } })
+        .mockResolvedValueOnce({ user_book_reads: [{ id: 77, started_at: '2024-01-01', finished_at: null, progress_pages: 45 }] })
+        .mockResolvedValueOnce({ update_user_book_read: { user_book_read: { id: 77 } } });
+
+      await expect(makeService().syncBook(1, 1)).resolves.toBe('synced');
+
+      expect(mockClient.query).toHaveBeenLastCalledWith(1, 'tok', expect.stringContaining('mutation UpdateUserBookRead'), {
+        id: 77,
+        object: { started_at: '2024-01-01', progress_pages: 126, edition_id: 20 },
+      });
+      expect(mockRepo.upsertBookState).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ hardcoverUserBookId: 56, hardcoverReadId: 77, syncError: null, nextRetryAt: null }),
+      );
     });
   });
 });

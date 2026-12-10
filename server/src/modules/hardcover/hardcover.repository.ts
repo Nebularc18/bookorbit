@@ -522,7 +522,7 @@ export class HardcoverRepository {
     }
   }
 
-  /** Releases one attempt's link, but only while it still points at the read the caller rejected. */
+  /** Releases an active attempt's link only while it still points at the rejected read. */
   async unlinkReadingAttempt(userId: number, attemptId: number, hardcoverReadId: number): Promise<boolean> {
     const rows = await this.db
       .update(schema.readingAttempts)
@@ -531,6 +531,7 @@ export class HardcoverRepository {
         and(
           eq(schema.readingAttempts.userId, userId),
           eq(schema.readingAttempts.id, attemptId),
+          isNull(schema.readingAttempts.deletedAt),
           eq(schema.readingAttempts.externalProvider, HARDCOVER_EXTERNAL_PROVIDER),
           eq(schema.readingAttempts.externalId, String(hardcoverReadId)),
         ),
