@@ -688,7 +688,9 @@ describe('HardcoverRepository', () => {
       await expect(repo.unlinkReadingAttempt(7, 3, 555)).resolves.toBe(true);
 
       expect(updateChain.set).toHaveBeenCalledWith(expect.objectContaining({ externalProvider: null, externalId: null }));
-      expect(new PgDialect().sqlToQuery(updateWhere.mock.calls[0]![0]).params).toEqual([7, 3, 'hardcover', '555']);
+      const where = new PgDialect().sqlToQuery(updateWhere.mock.calls[0]![0]);
+      expect(where.sql).toContain('"deleted_at" is null');
+      expect(where.params).toEqual([7, 3, 'hardcover', '555']);
     });
 
     it('reports nothing released when the link already moved on', async () => {

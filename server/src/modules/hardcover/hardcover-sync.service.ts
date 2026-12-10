@@ -152,6 +152,19 @@ type FindUserBookReadsResult = {
 export type HardcoverSyncBookResult = 'synced' | 'skipped' | 'failed';
 type HardcoverBookStateSnapshot = Awaited<ReturnType<HardcoverRepository['findBookState']>>;
 
+class MissingHardcoverRecordError extends Error {
+  constructor(
+    message: string,
+    readonly record: 'userBook' | 'read',
+  ) {
+    super(message);
+  }
+}
+
+function hardcoverRecordError(message: string, record: MissingHardcoverRecordError['record']): Error {
+  return /^record not found\. was it deleted\?$/i.test(message.trim()) ? new MissingHardcoverRecordError(message, record) : new Error(message);
+}
+
 /** Drizzle hides the driver error - and with it the constraint name - behind `cause`. */
 function describeErrorCause(error: unknown): string {
   let current: unknown = error instanceof Error ? error.cause : undefined;
@@ -512,6 +525,7 @@ export class HardcoverSyncService {
     book: BookSyncData,
     initialState?: HardcoverBookStateSnapshot,
     options?: { isRetry?: boolean },
+    refreshUserBook = false,
   ): Promise<HardcoverSyncBookResult> {
     const startedAt = Date.now();
     const latestState = await this.repo.findBookState(userId, book.bookId);
@@ -548,6 +562,7 @@ export class HardcoverSyncService {
     const hardcoverRating = book.rating ?? null;
     let matchedBookId: number | null = activeInitialState?.hardcoverBookId ?? null;
     let matchedMethod: string | null = activeInitialState?.matchMethod ?? null;
+    let cachedUserBookId: number | null = null;
 
     try {
       const match = await this.matchService.matchBook(userId, token, book);
@@ -590,7 +605,7 @@ export class HardcoverSyncService {
           : {}),
       };
       const ratedUserBookFields = { ...userBookFields, ...(hardcoverRating != null && { rating: hardcoverRating }) };
-      const cachedUserBookId = match.replacedHardcoverBookId != null ? null : (activeInitialState?.hardcoverUserBookId ?? null);
+      cachedUserBookId = refreshUserBook || match.replacedHardcoverBookId != null ? null : (activeInitialState?.hardcoverUserBookId ?? null);
       const userBookId =
         cachedUserBookId ??
         (await this.insertOrFindUserBook(
@@ -725,6 +740,12 @@ export class HardcoverSyncService {
       );
       return 'synced';
     } catch (err) {
+      if (err instanceof MissingHardcoverRecordError && err.record === 'userBook' && cachedUserBookId != null) {
+        this.logger.warn(
+          `[hardcover.sync_book] [fail] userId=${userId} bookId=${book.bookId} durationMs=${Date.now() - startedAt} errorClass=${err.constructor.name} error="${sanitizeLogValue(err.message)}" - refreshing missing Hardcover library entry`,
+        );
+        return this.syncSingleBook(userId, token, book, activeInitialState, options, true);
+      }
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       const cause = describeErrorCause(err);
@@ -843,7 +864,7 @@ export class HardcoverSyncService {
     });
 
     if (result.update_user_book?.error) {
-      throw new Error(result.update_user_book.error);
+      throw hardcoverRecordError(result.update_user_book.error, 'userBook');
     }
   }
 
@@ -877,7 +898,7 @@ export class HardcoverSyncService {
     });
 
     if (result.insert_user_book_read?.error) {
-      throw new Error(result.insert_user_book_read.error);
+      throw hardcoverRecordError(result.insert_user_book_read.error, 'userBook');
     }
 
     return result.insert_user_book_read?.user_book_read?.id ?? null;
@@ -890,7 +911,7 @@ export class HardcoverSyncService {
     });
 
     if (result.update_user_book_read?.error) {
-      throw new Error(result.update_user_book_read.error);
+      throw hardcoverRecordError(result.update_user_book_read.error, 'read');
     }
 
     return result.update_user_book_read?.user_book_read?.id ?? readId;
@@ -905,7 +926,7 @@ export class HardcoverSyncService {
    * Resolves the one Hardcover read that represents `attempt` and writes this sync's values to it.
    *
    * Ownership lives on reading_attempts.external_id, never on the book-level cache. An attempt that
-   * already owns a read keeps it; an unlinked attempt may only adopt a read nothing else owns, and
+   * already owns an available read keeps it; an unlinked attempt may only adopt a read nothing else owns, and
    * claims it locally before the remote write so a lost race cannot edit another attempt's read.
    * When nothing is adoptable the sync mints a fresh read rather than sharing an existing one.
    */
@@ -936,38 +957,55 @@ export class HardcoverSyncService {
         progressSeconds: input.progressSeconds,
         editionId: input.editionId,
       });
+    const updateIfPresent = async (readId: number): Promise<number | null> => {
+      input.reserved.add(readId);
+      const startedAt = Date.now();
+      try {
+        return await write(readId);
+      } catch (err) {
+        if (!(err instanceof MissingHardcoverRecordError) || err.record !== 'read') throw err;
+        if (attempt && !(await this.repo.unlinkReadingAttempt(userId, attempt.id, readId))) {
+          throw new Error('read_link_conflict', { cause: err });
+        }
+        this.logger.warn(
+          `[hardcover.sync_read] [fail] userId=${userId} hardcoverReadId=${readId} attemptId=${attempt?.id ?? null} durationMs=${Date.now() - startedAt} errorClass=${err.constructor.name} error="${sanitizeLogValue(err.message)}" - selecting a replacement for the missing Hardcover read`,
+        );
+        return null;
+      }
+    };
 
     let owned = attempt ? attemptOwnedReadId(attempt) : null;
     if (owned != null && attempt && (await this.readBelongsToAnotherUserBook(userId, token, input.userBookId, input.reads, owned))) {
       // Hardcover rejects edits to a read filed under another book, so the link could never sync again.
-      await this.repo.unlinkReadingAttempt(userId, attempt.id, owned);
+      if (!(await this.repo.unlinkReadingAttempt(userId, attempt.id, owned))) throw new Error('read_link_conflict');
       this.logger.log(
         `[hardcover.read_unlink] [end] userId=${userId} attemptId=${attempt.id} hardcoverReadId=${owned} hardcoverUserBookId=${input.userBookId} - released a read that belongs to another Hardcover book`,
       );
       owned = null;
     }
     if (owned != null && attempt) {
-      input.reserved.add(owned);
-      const readId = await write(owned);
-      if (readId == null || readId === owned) return readId;
-      // Hardcover answered with a different read, so move the stamp rather than leave it stale.
-      input.reserved.add(readId);
-      if ((await this.repo.linkReadingAttempt(userId, attempt.id, readId)) === 'conflict') {
-        throw new Error('read_link_conflict');
+      const readId = await updateIfPresent(owned);
+      if (readId != null) {
+        if (readId === owned) return readId;
+        // Hardcover answered with a different read, so move the stamp rather than leave it stale.
+        input.reserved.add(readId);
+        if ((await this.repo.linkReadingAttempt(userId, attempt.id, readId)) === 'conflict') {
+          throw new Error('read_link_conflict');
+        }
+        return readId;
       }
-      return readId;
     }
 
     const excluded = new Set(input.reserved);
     for (let round = 0; round < MAX_READ_ADOPTION_ROUNDS; round++) {
       const candidate = selectAdoptableReadId(input.reads, input.target, excluded);
       if (candidate == null) break;
+      excluded.add(candidate);
       if (attempt && (await this.repo.linkReadingAttempt(userId, attempt.id, candidate)) === 'conflict') {
-        excluded.add(candidate);
         continue;
       }
-      input.reserved.add(candidate);
-      return await write(candidate);
+      const readId = await updateIfPresent(candidate);
+      if (readId != null) return readId;
     }
 
     const created = await write(null);
