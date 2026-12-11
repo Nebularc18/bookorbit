@@ -71,6 +71,7 @@ query FindUserBook($bookId: Int!) {
   me {
     user_books(where: { book_id: { _eq: $bookId } }, limit: 1) {
       id
+      status_id
     }
   }
 }`;
@@ -105,6 +106,14 @@ mutation UpdateUserBookRead($id: Int!, $object: DatesReadInput!) {
   }
 }`;
 
+const DELETE_USER_BOOK_READ_MUTATION = `
+mutation DeleteUserBookRead($id: Int!) {
+  delete_user_book_read(id: $id) {
+    id
+    error
+  }
+}`;
+
 const FIND_USER_BOOK_READS_QUERY = `
 query FindUserBookReads($userBookId: Int!) {
   user_book_reads(where: { user_book_id: { _eq: $userBookId } }, order_by: [{ id: desc }], limit: 20) {
@@ -131,13 +140,19 @@ type HardcoverUserBookFields = {
   edition_id?: number;
   user_date?: string;
   user_start_date?: string;
+  rating?: number;
+};
+
+type HardcoverUserBookUpdateFields = Omit<HardcoverUserBookFields, 'status_id'> & {
+  status_id?: number;
 };
 
 type InsertUserBookResult = { insert_user_book: { user_book: { id: number } | null; error: string | null } };
 type UpdateUserBookResult = { update_user_book: { user_book: { id: number } | null; error: string | null } };
-type FindUserBookResult = { me: { user_books: { id: number }[] } };
+type FindUserBookResult = { me: { user_books: Array<{ id: number; status_id?: number | null }> } };
 type InsertUserBookReadResult = { insert_user_book_read: { user_book_read: { id: number } | null; error: string | null } };
 type UpdateUserBookReadResult = { update_user_book_read: { user_book_read: { id: number } | null; error: string | null } };
+type DeleteUserBookReadResult = { delete_user_book_read: { id: number | null; error: string | null } | null };
 type FindUserBookReadOwnerResult = { user_book_reads: Array<{ id: number; user_book_id: number | null }> };
 type FindUserBookReadsResult = {
   user_book_reads: Array<{
@@ -602,20 +617,25 @@ export class HardcoverSyncService {
         ...(match.hardcoverEditionId != null && { edition_id: match.hardcoverEditionId }),
         ...(hardcoverStatusId === HARDCOVER_STATUS.READ && endDate
           ? { user_date: endDate, ...(startDate ? { user_start_date: startDate } : {}) }
-          : {}),
+          : hardcoverStatusId === HARDCOVER_STATUS.CURRENTLY_READING && startDate
+            ? { user_start_date: startDate }
+            : {}),
       };
-      const ratedUserBookFields = { ...userBookFields, ...(hardcoverRating != null && { rating: hardcoverRating }) };
+      const ratedUserBookFields: HardcoverUserBookFields = { ...userBookFields, ...(hardcoverRating != null && { rating: hardcoverRating }) };
+      const syncsPrimaryRead = startDate !== null || endDate !== null || book.progress != null;
+      const canSyncPrimaryProgress = book.progress == null || (syncsAudioProgress ? Boolean(match.editionAudioSeconds) : Boolean(match.editionPages));
       cachedUserBookId = refreshUserBook || match.replacedHardcoverBookId != null ? null : (activeInitialState?.hardcoverUserBookId ?? null);
-      const userBookId =
-        cachedUserBookId ??
-        (await this.insertOrFindUserBook(
-          userId,
-          token,
-          match.hardcoverBookId,
-          deferCompletion
-            ? { status_id: HARDCOVER_STATUS.WANT_TO_READ, privacy_setting_id: settings.privacySettingId, edition_id: userBookFields.edition_id }
-            : userBookFields,
-        ));
+      const userBook = cachedUserBookId
+        ? { id: cachedUserBookId, statusId: null, created: false }
+        : await this.findOrInsertUserBook(
+            userId,
+            token,
+            match.hardcoverBookId,
+            deferCompletion
+              ? { status_id: HARDCOVER_STATUS.WANT_TO_READ, privacy_setting_id: settings.privacySettingId, edition_id: userBookFields.edition_id }
+              : ratedUserBookFields,
+          );
+      const userBookId = userBook.id;
 
       const userBookFieldsChanged =
         cachedUserBookId == null ||
@@ -625,8 +645,31 @@ export class HardcoverSyncService {
         book.rating !== activeInitialState.lastSyncedRating ||
         (match.hardcoverEditionId ?? null) !== (activeInitialState.hardcoverEditionId ?? null);
 
-      if (!deferCompletion && userBookFieldsChanged) {
-        await this.updateUserBookFields(userId, token, userBookId, ratedUserBookFields);
+      const statusAlreadyMatches =
+        userBook.statusId === hardcoverStatusId ||
+        (cachedUserBookId != null &&
+          activeInitialState?.lastSyncedAt != null &&
+          activeInitialState?.syncError == null &&
+          book.status === activeInitialState.lastSyncedStatus);
+
+      let readsBeforeCurrentlyReadingMutation: Set<number> | null =
+        !deferCompletion && userBook.created && hardcoverStatusId === HARDCOVER_STATUS.CURRENTLY_READING && syncsPrimaryRead && canSyncPrimaryProgress
+          ? new Set()
+          : null;
+
+      if (!deferCompletion && !userBook.created && userBookFieldsChanged) {
+        const updateFields: HardcoverUserBookUpdateFields = statusAlreadyMatches
+          ? {
+              privacy_setting_id: settings.privacySettingId,
+              ...(match.hardcoverEditionId != null && { edition_id: match.hardcoverEditionId }),
+              ...(hardcoverRating != null && { rating: hardcoverRating }),
+            }
+          : ratedUserBookFields;
+        if (updateFields.status_id === HARDCOVER_STATUS.CURRENTLY_READING && syncsPrimaryRead && canSyncPrimaryProgress) {
+          const beforeReads = await this.findUserBookReads(userId, token, userBookId);
+          readsBeforeCurrentlyReadingMutation = new Set(beforeReads.map((read) => read.id));
+        }
+        await this.updateUserBookFields(userId, token, userBookId, updateFields);
       }
 
       const state = await this.repo.findBookState(userId, book.bookId);
@@ -642,12 +685,21 @@ export class HardcoverSyncService {
       const historyAttempts = localAttempts.filter(
         (attempt) => attempt.id !== primaryAttempt?.id && attempt.outcome !== 'skimmed' && attempt.outcome !== 'abandoned',
       );
-      const syncsPrimaryRead = startDate !== null || endDate !== null || book.progress != null;
       if (syncsPrimaryRead && book.progress != null) {
         if (syncsAudioProgress && !match.editionAudioSeconds) throw new Error('missing_edition_audio_seconds');
         if (!syncsAudioProgress && !match.editionPages) throw new Error('missing_edition_pages');
       }
       const reads = syncsPrimaryRead || historyAttempts.length > 0 ? await this.findUserBookReads(userId, token, userBookId) : [];
+      const autoCreatedEmptyOpenReads =
+        readsBeforeCurrentlyReadingMutation != null
+          ? reads.filter(
+              (read) =>
+                !readsBeforeCurrentlyReadingMutation.has(read.id) &&
+                read.finished_at == null &&
+                (read.progress_pages ?? 0) === 0 &&
+                (read.progress_seconds ?? 0) === 0,
+            )
+          : [];
 
       if (syncsPrimaryRead) {
         const progressPages =
@@ -665,6 +717,7 @@ export class HardcoverSyncService {
           // this sync sends are the same dates the read must carry.
           target: readTargetForBook(startDate, endDate),
           reads,
+          autoCreatedReads: autoCreatedEmptyOpenReads,
           reserved,
           startedAt: startDate,
           finishedAt: deferCompletion ? null : endDate,
@@ -712,6 +765,13 @@ export class HardcoverSyncService {
           finishedAt: attempt.outcome === 'completed' ? attempt.endedOn : null,
           editionId: match.hardcoverEditionId ?? undefined,
         });
+      }
+
+      if (syncsPrimaryRead && hardcoverReadId != null && autoCreatedEmptyOpenReads.length > 0) {
+        for (const extraRead of autoCreatedEmptyOpenReads) {
+          if (extraRead.id === hardcoverReadId || reserved.has(extraRead.id)) continue;
+          await this.deleteAutoCreatedDuplicateRead(userId, token, book.bookId, extraRead.id);
+        }
       }
 
       await this.repo.upsertBookState({
@@ -834,30 +894,38 @@ export class HardcoverSyncService {
     }
   }
 
-  private async insertOrFindUserBook(userId: number, token: string, bookId: number, fields: HardcoverUserBookFields): Promise<number> {
+  private async findOrInsertUserBook(
+    userId: number,
+    token: string,
+    bookId: number,
+    fields: HardcoverUserBookFields,
+  ): Promise<{ id: number; statusId: number | null; created: boolean }> {
+    const existing = await this.findUserBook(userId, token, bookId);
+    if (existing) return { id: existing.id, statusId: existing.statusId, created: false };
+
     const insertResult = await this.client.query<InsertUserBookResult>(userId, token, INSERT_USER_BOOK_MUTATION, {
       object: { book_id: bookId, ...fields },
     });
 
     const userBookId = insertResult.insert_user_book?.user_book?.id;
-    if (userBookId) return userBookId;
+    if (userBookId) return { id: userBookId, statusId: fields.status_id, created: true };
 
+    const afterInsert = await this.findUserBook(userId, token, bookId);
+    if (!afterInsert) throw new Error(`Book ${bookId} not found in Hardcover library after insert`);
+
+    return { id: afterInsert.id, statusId: afterInsert.statusId, created: false };
+  }
+
+  private async findUserBook(userId: number, token: string, bookId: number): Promise<{ id: number; statusId: number | null } | null> {
     const findResult = await this.client.query<FindUserBookResult>(userId, token, FIND_USER_BOOK_QUERY, {
       bookId,
     });
-
-    const existingId = findResult.me?.user_books?.[0]?.id;
-    if (!existingId) throw new Error(`Book ${bookId} not found in Hardcover library after insert`);
-
-    return existingId;
+    const row = findResult.me?.user_books?.[0];
+    if (!row?.id) return null;
+    return { id: row.id, statusId: row.status_id ?? null };
   }
 
-  private async updateUserBookFields(
-    userId: number,
-    token: string,
-    userBookId: number,
-    fields: HardcoverUserBookFields & { rating?: number },
-  ): Promise<void> {
+  private async updateUserBookFields(userId: number, token: string, userBookId: number, fields: HardcoverUserBookUpdateFields): Promise<void> {
     const result = await this.client.query<UpdateUserBookResult>(userId, token, UPDATE_USER_BOOK_MUTATION, {
       id: userBookId,
       object: fields,
@@ -917,6 +985,21 @@ export class HardcoverSyncService {
     return result.update_user_book_read?.user_book_read?.id ?? readId;
   }
 
+  private async deleteAutoCreatedDuplicateRead(userId: number, token: string, bookId: number, readId: number): Promise<void> {
+    try {
+      const result = await this.client.query<DeleteUserBookReadResult>(userId, token, DELETE_USER_BOOK_READ_MUTATION, { id: readId });
+      if (result.delete_user_book_read?.error) {
+        this.logger.warn(
+          `[hardcover.cleanup_duplicate_read] [fail] userId=${userId} bookId=${bookId} hardcoverReadId=${readId} errorClass=HardcoverError error="${sanitizeLogValue(result.delete_user_book_read.error)}" - failed to remove auto-created duplicate read`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[hardcover.cleanup_duplicate_read] [fail] userId=${userId} bookId=${bookId} hardcoverReadId=${readId} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - failed to remove auto-created duplicate read`,
+      );
+    }
+  }
+
   private async findUserBookReads(userId: number, token: string, userBookId: number): Promise<FindUserBookReadsResult['user_book_reads']> {
     const result = await this.client.query<FindUserBookReadsResult>(userId, token, FIND_USER_BOOK_READS_QUERY, { userBookId });
     return result.user_book_reads ?? [];
@@ -938,6 +1021,7 @@ export class HardcoverSyncService {
       attempt: ReadingAttemptForSync | null | undefined;
       target: HardcoverReadTarget;
       reads: readonly HardcoverReadCandidate[];
+      autoCreatedReads?: readonly HardcoverReadCandidate[];
       reserved: Set<number>;
       startedAt?: string | null;
       finishedAt?: string | null;
@@ -1006,6 +1090,18 @@ export class HardcoverSyncService {
       }
       const readId = await updateIfPresent(candidate);
       if (readId != null) return readId;
+    }
+
+    if (!input.target.finished && input.autoCreatedReads?.length) {
+      for (const autoRead of input.autoCreatedReads) {
+        if (excluded.has(autoRead.id)) continue;
+        excluded.add(autoRead.id);
+        if (attempt && (await this.repo.linkReadingAttempt(userId, attempt.id, autoRead.id)) === 'conflict') {
+          continue;
+        }
+        const readId = await updateIfPresent(autoRead.id);
+        if (readId != null) return readId;
+      }
     }
 
     const created = await write(null);
