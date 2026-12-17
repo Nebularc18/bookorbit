@@ -14,6 +14,7 @@ import {
   type StatisticsLensRange,
 } from '@bookorbit/types';
 
+import { postgresTimeZone } from '../../db/postgres-timezone';
 import { bookAuthors, bookFiles, bookGenres, bookMetadata, bookNarrators, books, userBookStatus } from '../../db/schema';
 
 /**
@@ -80,12 +81,12 @@ export function formatKeySql(format: AnyPgColumn | SQL): SQL<string | null> {
 
 /** The month a book was added, `YYYY-MM`, in the reader's zone. */
 export function addedMonthSql(timeZone: string): SQL<string> {
-  return sql<string>`to_char(${books.addedAt} at time zone ${timeZone}, 'YYYY-MM')`;
+  return sql<string>`to_char(${books.addedAt} at time zone ${postgresTimeZone(timeZone)}, 'YYYY-MM')`;
 }
 
 /** The year a book was added, `YYYY`, in the reader's zone: the year of `addedMonthSql`. */
 export function addedYearSql(timeZone: string): SQL<string> {
-  return sql<string>`to_char(${books.addedAt} at time zone ${timeZone}, 'YYYY')`;
+  return sql<string>`to_char(${books.addedAt} at time zone ${postgresTimeZone(timeZone)}, 'YYYY')`;
 }
 
 /**
@@ -93,7 +94,13 @@ export function addedYearSql(timeZone: string): SQL<string> {
  * `case` so the status is looked up once per book.
  */
 export function readGroupSql(userId: number): SQL<ReadSoFarGroup> {
-  const status = sql`(select ${lensStatus.status} from ${userBookStatus} ${sql.identifier('lens_status')} where ${lensStatus.userId} = ${userId} and ${lensStatus.bookId} = ${books.id})`;
+  return readGroupOfStatusSql(
+    sql`(select ${lensStatus.status} from ${userBookStatus} ${sql.identifier('lens_status')} where ${lensStatus.userId} = ${userId} and ${lensStatus.bookId} = ${books.id})`,
+  );
+}
+
+/** The reading group of a status value, for a query that joins the reader's status row itself. */
+export function readGroupOfStatusSql(status: SQL): SQL<ReadSoFarGroup> {
   const branches = READ_SO_FAR_GROUPS.filter((group) => group !== 'not-started').flatMap((group) =>
     READ_SO_FAR_GROUP_STATUSES[group].map((value) => sql`when ${value} then ${group}`),
   );

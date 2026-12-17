@@ -12,7 +12,6 @@ import {
   ChevronDown,
   Combine,
   Crown,
-  Eye,
   Library,
   Headphones,
   Link2,
@@ -34,6 +33,8 @@ import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '@/features/book/lib/book-formats'
+import { peekableFiles } from '@/features/book/lib/peek-files'
+import BookPeekButton from '@/features/book/components/BookPeekButton.vue'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
 import { createBookProviderLinks, createExternalProviderLinks } from '@/features/book/lib/provider-links'
 import { useMetadataProviderLabels } from '@/features/book/composables/useMetadataProviderLabels'
@@ -54,14 +55,15 @@ import {
 } from '@bookorbit/types'
 import type {
   BookDetail,
+  BookDetailReadAloudSyncDeferral,
   BookKoboState,
   BookMergedEvent,
   CawpileRating,
   CoverMedium,
   CustomMetadataBookValue,
-  ReadAloudProgressSync,
   ReadStatus,
   SaveCawpileRequest,
+  SeriesKind,
   UserBookStatus,
 } from '@bookorbit/types'
 import { STATUS_ICONS, STATUS_COLORS, useBookStatus } from '@/features/book/composables/useBookStatus'
@@ -110,6 +112,7 @@ import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAl
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
+import { useReadAloudSyncStatus } from '@/features/book/composables/useReadAloudSyncStatus'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
 import { hasReadAlong } from '@/features/book/lib/file-capabilities'
 import { hasCoverPair } from '@/features/book/lib/cover-stack'
@@ -117,7 +120,9 @@ import BookCoverStack from '@/features/book/components/detail/details/BookCoverS
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
 import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
-import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
+import { issueDateText } from '@/features/series/lib/issue-label'
+import { seriesLocation } from '@/features/series/lib/series-location'
+import { seriesPlaceLabel } from '@/features/series/lib/series-place-label'
 
 type FileProgress = {
   percentage: number
@@ -143,13 +148,14 @@ type CollectionMembership = {
 type SeriesDisplayLink = {
   key: string
   seriesId: number | null
+  kind?: SeriesKind
   label: string
 }
 
 const MergeBooksSheet = defineAsyncComponent(() => import('@/features/book/components/merge/MergeBooksSheet.vue'))
 const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/components/link/LinkBooksSheet.vue'))
 
-const props = defineProps<{ book: BookDetail }>()
+const props = defineProps<{ book: BookDetail & BookDetailReadAloudSyncDeferral }>()
 const emit = defineEmits<{ saved: [BookDetail]; moved: []; merged: [BookMergedEvent]; 'links-changed': []; refetch: [] }>()
 const { t } = useI18n()
 const {
@@ -435,7 +441,13 @@ const openableFiles = computed(() =>
     .filter((file) => READER_OPENABLE_FORMATS.has(file.format!.toLowerCase())),
 )
 const hasMultipleFiles = computed(() => openableFiles.value.length > 1)
-const readAloudSync = ref<ReadAloudProgressSync>(props.book.readAloudSync)
+const peekFiles = computed(() => peekableFiles(openableFiles.value))
+const {
+  sync: readAloudSync,
+  loadState: readAloudSyncLoadState,
+  apply: applyReadAloudSync,
+  retry: retryReadAloudSync,
+} = useReadAloudSyncStatus(() => props.book)
 const readAloudSyncSaving = ref(false)
 const readAloudSyncError = ref<string | null>(null)
 const readAloudInviteBook = computed(() => props.book)
@@ -473,15 +485,26 @@ const readAloudSyncAudiobookNote = computed(() =>
   syncsEpubCopiesOnly.value && readAloudSync.value.unavailableReason !== 'no_audio_files' ? readAloudSyncUnavailableReason() : null,
 )
 const readAloudSyncChipLabel = computed(() => {
+  if (readAloudSyncLoadState.value === 'loading') return t('book.detail.details.readAloudSync.checking')
+  if (readAloudSyncLoadState.value === 'failed') return t('book.detail.details.readAloudSync.loadFailedShort')
   if (!syncsEpubCopiesOnly.value) return t(`book.detail.details.readAloudSync.chip.${readAloudSync.value.state}`)
   return readAloudSyncAudiobookNote.value ? t('book.detail.details.readAloudSync.chip.partial') : t('book.detail.details.readAloudSync.chip.enabled')
 })
 const readAloudSyncAligned = computed(
-  () => readAloudSync.value.state === 'enabled' || (syncsEpubCopiesOnly.value && readAloudSyncAudiobookNote.value == null),
+  () =>
+    !readAloudSyncLoadState.value &&
+    (readAloudSync.value.state === 'enabled' || (syncsEpubCopiesOnly.value && readAloudSyncAudiobookNote.value == null)),
+)
+const readAloudSyncMuted = computed(() => readAloudSyncLoadState.value != null || readAloudSync.value.state === 'disabled')
+const readAloudSyncLoadMessage = computed(() =>
+  readAloudSyncLoadState.value === 'failed' ? t('book.detail.details.readAloudSync.loadFailed') : t('book.detail.details.readAloudSync.checking'),
 )
 const readAloudSyncChipAria = computed(() => t('book.detail.details.readAloudSync.chipAria', { status: readAloudSyncChipLabel.value }))
 const readAloudSyncNeedsAttention = computed(
-  () => (readAloudSync.value.state === 'unavailable' && !syncsEpubCopiesOnly.value) || readAloudSyncAudiobookNote.value != null,
+  () =>
+    readAloudSyncLoadState.value === 'failed' ||
+    (!readAloudSyncLoadState.value &&
+      ((readAloudSync.value.state === 'unavailable' && !syncsEpubCopiesOnly.value) || readAloudSyncAudiobookNote.value != null)),
 )
 const readAloudSyncToggleLabel = computed(() => {
   if (readAloudSyncSaving.value) return t('book.detail.details.readAloudSync.saving')
@@ -499,16 +522,12 @@ function readAloudSyncUnavailableReason(): string {
   return t(`book.detail.details.readAloudSync.reason.${reason}`)
 }
 
-watch(
-  () => props.book.readAloudSync,
-  (value) => {
-    readAloudSync.value = value
-    readAloudSyncError.value = null
-  },
-)
+watch(readAloudSync, () => {
+  readAloudSyncError.value = null
+})
 
 async function handleToggleReadAloudSync() {
-  if (readAloudSyncSaving.value) return
+  if (readAloudSyncSaving.value || readAloudSyncLoadState.value) return
   const mode = readAloudSync.value.mode === 'disabled' ? 'auto' : 'disabled'
   readAloudSyncSaving.value = true
   readAloudSyncError.value = null
@@ -520,7 +539,7 @@ async function handleToggleReadAloudSync() {
     })
     if (!res.ok) throw new Error('Failed to update read-aloud sync')
     const updated = (await res.json()) as BookDetail
-    readAloudSync.value = updated.readAloudSync
+    applyReadAloudSync(updated.readAloudSync)
     emit('saved', updated)
   } catch {
     readAloudSyncError.value = t('book.detail.details.readAloudSync.saveFailed')
@@ -1003,6 +1022,12 @@ const koboAnomaly = computed(() => {
   return null
 })
 
+const publishedText = computed(() => {
+  const { issue, publishedDate, publishedYear } = props.book
+  if (issue) return issueDateText(issue) ?? '-'
+  return publishedDate ? formatDisplayDate(publishedDate) : publishedYear || '-'
+})
+
 const seriesLinks = computed<SeriesDisplayLink[]>(() => {
   const memberships = props.book.seriesMemberships ?? []
   if (memberships.length > 0) {
@@ -1013,7 +1038,8 @@ const seriesLinks = computed<SeriesDisplayLink[]>(() => {
       .map((membership) => ({
         key: `${membership.seriesId}-${membership.displayOrder}`,
         seriesId: membership.seriesId,
-        label: seriesNameWithPosition(t, membership.seriesName, membership.seriesIndex, membership.unit, membership.volumeIndex),
+        kind: membership.kind,
+        label: seriesPlaceLabel(t, { ...membership, issue: props.book.issue }),
       }))
   }
 
@@ -1022,7 +1048,7 @@ const seriesLinks = computed<SeriesDisplayLink[]>(() => {
     {
       key: `primary-${props.book.seriesId ?? 'unknown'}`,
       seriesId: props.book.seriesId ?? null,
-      label: seriesNameWithPosition(t, props.book.seriesName, props.book.seriesIndex, null),
+      label: seriesPlaceLabel(t, { seriesName: props.book.seriesName, seriesIndex: props.book.seriesIndex }),
     },
   ]
 })
@@ -1234,30 +1260,17 @@ function openEditCover() {
   router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'edit' } })
 }
 
-function openBookWithMode(mode?: 'peek') {
-  if (!primaryFile.value) return
-  router.push({
-    name: 'reader',
-    params: { bookId: props.book.id, fileId: primaryFile.value.id },
-    query: mode === 'peek' ? { format: primaryFile.value.format ?? 'epub', mode } : { format: primaryFile.value.format ?? 'epub' },
-  })
-}
-
 function openBook() {
   void chooseReader()
 }
 
-function peekBook() {
-  openBookWithMode('peek')
-}
-
-function openBookFile(file: BookDetail['files'][number], mode?: 'peek') {
+function openBookFile(file: BookDetail['files'][number]) {
   readMenuOpen.value = false
   mobileReadMenuOpen.value = false
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: { format: file.format ?? 'epub' },
   })
 }
 
@@ -1511,7 +1524,7 @@ watch(
             <template v-for="series in seriesLinks" :key="`m-${series.key}`">
               <RouterLink
                 v-if="series.seriesId != null"
-                :to="{ name: 'series-detail', params: { seriesId: series.seriesId } }"
+                :to="seriesLocation(series.seriesId, series.kind)"
                 class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted/80"
                 >{{ series.label }}</RouterLink
               >
@@ -1617,19 +1630,7 @@ watch(
               {{ isPrimaryAudio ? t('book.detail.details.listen') : t('book.detail.details.read') }}
             </button>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center h-9 w-12 shrink-0 rounded-md border border-input bg-background hover:bg-muted transition-colors disabled:opacity-50"
-                  :disabled="!primaryFile"
-                  :aria-label="t('book.detail.details.peek')"
-                  @click="peekBook"
-                >
-                  <Eye class="size-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.detail.details.peek') }}</TooltipContent>
-            </Tooltip>
+            <BookPeekButton :book-id="book.id" :files="peekFiles" />
           </div>
 
           <div class="flex gap-2">
@@ -1774,12 +1775,12 @@ watch(
             <span class="ml-1 font-medium text-foreground">{{ narratorLine }}</span>
           </p>
           <template v-if="seriesLinks.length">
-            <span class="text-muted-foreground text-xs">·</span>
+            <span v-if="authorLinks.length || narratorLine" class="text-muted-foreground text-xs">·</span>
             <span class="inline-flex flex-wrap items-center gap-1">
               <template v-for="series in seriesLinks" :key="series.key">
                 <RouterLink
                   v-if="series.seriesId != null"
-                  :to="{ name: 'series-detail', params: { seriesId: series.seriesId } }"
+                  :to="seriesLocation(series.seriesId, series.kind)"
                   class="text-xs px-2 py-0.5 rounded-xs bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
                   >{{ series.label }}</RouterLink
                 >
@@ -1857,7 +1858,7 @@ watch(
               :title="readAloudSyncChipAria"
             >
               <span class="flex size-6 items-center justify-center">
-                <ReadAloudSyncMeter :aligned="readAloudSyncAligned" :muted="readAloudSync.state === 'disabled'" />
+                <ReadAloudSyncMeter :aligned="readAloudSyncAligned" :muted="readAloudSyncMuted" />
               </span>
               <span class="flex h-full items-center gap-1.5 border-l border-border/60 bg-background/50 pl-1.5 pr-1">
                 {{ readAloudSyncChipLabel }}
@@ -1867,7 +1868,19 @@ watch(
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)] p-3">
-            <div data-test="read-aloud-sync">
+            <div v-if="readAloudSyncLoadState" data-test="read-aloud-sync">
+              <p class="text-xs font-semibold text-foreground">{{ t('book.detail.details.readAloudSync.title') }}</p>
+              <p class="mt-1 text-xs text-muted-foreground" role="status">{{ readAloudSyncLoadMessage }}</p>
+              <button
+                v-if="readAloudSyncLoadState === 'failed'"
+                type="button"
+                class="mt-3 rounded-md border border-input px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="retryReadAloudSync"
+              >
+                {{ t('common.retry') }}
+              </button>
+            </div>
+            <div v-else data-test="read-aloud-sync">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <p class="text-xs font-semibold text-foreground">{{ t('book.detail.details.readAloudSync.title') }}</p>
                 <span class="text-[11px] text-muted-foreground">{{ readAloudSyncStatus }}</span>
@@ -2219,7 +2232,7 @@ watch(
           <div class="flex items-baseline justify-between gap-3 border-b border-border py-[6px] last:border-b-0">
             <dt class="shrink-0 text-[11px] font-medium text-muted-foreground">{{ t('book.detail.details.published') }}</dt>
             <dd class="truncate text-[13px] font-medium">
-              {{ book.publishedDate ? formatDisplayDate(book.publishedDate) : book.publishedYear || '-' }}
+              {{ publishedText }}
             </dd>
           </div>
           <div

@@ -14,7 +14,10 @@ config.global.stubs = { ...config.global.stubs, RouterLink: RouterLinkStub }
 // -- module mocks (must precede imports) -------------------------------------
 
 const mockApi = vi.hoisted(() => vi.fn<(url: string, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>>())
-vi.mock('@/lib/api', () => ({ api: mockApi }))
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  api: mockApi,
+}))
 
 const mockToastError = vi.hoisted(() => vi.fn<(message: string) => void>())
 vi.mock('vue-sonner', () => ({ toast: { error: mockToastError, success: vi.fn<(message: string) => void>() } }))
@@ -768,8 +771,8 @@ describe('BookCoverCard', () => {
       mockDownloadFile.mockClear()
 
       const epubItems = wrapper.findAll('[data-testid="dropdown-item"]').filter((item) => item.text().trim() === 'EPUB e-book')
-      expect(epubItems).toHaveLength(2)
-      await epubItems[1]!.trigger('click')
+      expect(epubItems).toHaveLength(3)
+      await epubItems[2]!.trigger('click')
 
       expect(mockDownloadFile).toHaveBeenCalledWith(22)
       expect(mockExportBooks).not.toHaveBeenCalled()

@@ -981,7 +981,27 @@ describe('Book merge (e2e)', () => {
         positionSeconds: 1800,
         revision: 3,
         capturedAt: new Date(),
+        clientKind: 'app',
       });
+      // An older position on the kept book, saved from a browser: the source's newer one replaces it.
+      const [keptFile] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.bookId, keptId));
+      await ctx.db.insert(schema.audiobookProgress).values({
+        userId: adminId,
+        bookId: keptId,
+        percentage: 0.1,
+        currentFileId: keptFile.id,
+        positionSeconds: 60,
+        capturedAt: new Date(Date.now() - 60_000),
+        clientKind: 'browser',
+      });
+
+      // Up Next: the admin queued only the source; a listener queued both books.
+      const listener = await createUserAndLogin(ctx, { permissions: [] });
+      await ctx.db.insert(schema.audiobookUpNextItems).values([
+        { userId: adminId, bookId: sourceId, position: 3 },
+        { userId: listener.userId, bookId: keptId, position: 0 },
+        { userId: listener.userId, bookId: sourceId, position: 1 },
+      ]);
 
       // The kept book has no authors, so the source's list is taken whole.
       await ctx.db.delete(schema.bookAuthors).where(eq(schema.bookAuthors.bookId, keptId));
@@ -1032,7 +1052,22 @@ describe('Book merge (e2e)', () => {
       const [comic] = await ctx.db.select().from(schema.comicMetadata).where(eq(schema.comicMetadata.bookId, keptId));
       expect(comic).toMatchObject({ issueNumber: '1', volumeName: 'Old English' });
       const [progress] = await ctx.db.select().from(schema.audiobookProgress).where(eq(schema.audiobookProgress.bookId, keptId));
-      expect(progress).toMatchObject({ userId: adminId, currentFileId: track.id });
+      expect(progress).toMatchObject({ userId: adminId, currentFileId: track.id, clientKind: 'app' });
+      const queued = await ctx.db
+        .select({
+          userId: schema.audiobookUpNextItems.userId,
+          bookId: schema.audiobookUpNextItems.bookId,
+          position: schema.audiobookUpNextItems.position,
+        })
+        .from(schema.audiobookUpNextItems)
+        .where(inArray(schema.audiobookUpNextItems.userId, [adminId, listener.userId]));
+      expect(queued).toEqual(
+        expect.arrayContaining([
+          { userId: adminId, bookId: keptId, position: 3 },
+          { userId: listener.userId, bookId: keptId, position: 0 },
+        ]),
+      );
+      expect(queued.filter((row) => row.bookId === keptId)).toHaveLength(2);
       const [moved] = await ctx.db.select().from(schema.koboBookEntitlements).where(eq(schema.koboBookEntitlements.id, entitlement.id));
       expect(moved.bookId).toBe(keptId);
       expect(await ctx.db.select().from(schema.koboSnapshotBooks).where(eq(schema.koboSnapshotBooks.bookId, keptId))).toHaveLength(1);
@@ -1056,6 +1091,145 @@ describe('Book merge (e2e)', () => {
       const [kept] = await ctx.db.select().from(schema.readingProgress).where(eq(schema.readingProgress.bookFileId, epub.id));
       expect(kept.percentage).toBeCloseTo(0.9);
       expect(await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, pdf.id))).toHaveLength(0);
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    'keeps one live PDF page bookmark per page when two books merge, the newer edit winning',
+    async () => {
+      const { ids } = await libraryWithBooks([
+        { folder: 'Emma', file: 'Emma.epub', kind: 'epub', title: 'Emma' },
+        { folder: 'Emma Scan', file: 'Emma.pdf', kind: 'pdf', title: 'Emma (scan)' },
+      ]);
+      const [keptId, sourceId] = ids;
+      const adminId = await adminUserId();
+      const [pdf] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.bookId, sourceId));
+      const at = (iso: string) => new Date(iso);
+      const pageRow = (bookId: number, pageIndex: number, title: string, updatedAt: Date, deletedAt: Date | null = null) => ({
+        userId: adminId,
+        bookId,
+        bookFileId: pdf!.id,
+        pageIndex,
+        title,
+        createdAt: updatedAt,
+        updatedAt,
+        deletedAt,
+      });
+
+      // The index key is (user, book, file, page): both books hold a bookmark on the file that ends up in the kept book.
+      await ctx.db
+        .insert(schema.bookmarks)
+        .values([
+          pageRow(keptId, 3, 'Kept page 4', at('2026-01-01T00:00:00Z')),
+          pageRow(sourceId, 3, 'Source page 4', at('2026-02-01T00:00:00Z')),
+          pageRow(keptId, 5, 'Kept page 6', at('2026-03-01T00:00:00Z')),
+          pageRow(sourceId, 5, 'Source page 6', at('2026-01-15T00:00:00Z')),
+          pageRow(sourceId, 9, 'Source page 10', at('2026-02-01T00:00:00Z')),
+          pageRow(keptId, 11, 'Live twin', at('2026-01-01T00:00:00Z')),
+          pageRow(sourceId, 11, 'Deleted twin', at('2026-02-01T00:00:00Z'), at('2026-02-02T00:00:00Z')),
+        ]);
+
+      const consolidation = ctx.app.get(BookConsolidationService);
+      await ctx.db.transaction((tx) =>
+        consolidation.consolidate(tx, {
+          targetBookId: keptId,
+          sourceBookId: sourceId,
+          destination: null,
+          excludeGenreIds: [2147483000],
+          excludeTagIds: [2147483000],
+          hiddenRequestIds: [2147483000],
+          mergedByUserId: adminId,
+        }),
+      );
+
+      const rows = await ctx.db.select().from(schema.bookmarks).where(eq(schema.bookmarks.bookId, keptId));
+      const live = rows.filter((row) => row.deletedAt === null);
+      expect(Object.fromEntries(live.map((row) => [row.pageIndex, row.title]))).toEqual({
+        3: 'Source page 4',
+        5: 'Kept page 6',
+        9: 'Source page 10',
+        11: 'Live twin',
+      });
+      expect(live).toHaveLength(4);
+      expect(rows.filter((row) => row.deletedAt !== null).map((row) => [row.pageIndex, row.title])).toEqual([[11, 'Deleted twin']]);
+      expect(rows.every((row) => row.bookFileId === pdf!.id)).toBe(true);
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    'keeps one live PDF page bookmark per page when a duplicate file retires, the newer edit winning and the survivor keeping a tie',
+    async () => {
+      const { library, ids } = await libraryWithBooks([{ folder: 'Persuasion', file: 'Persuasion.epub', kind: 'epub', title: 'Persuasion' }]);
+      const [bookId] = ids;
+      const adminId = await adminUserId();
+      const other = await createUserAndLogin(ctx, { permissions: [] });
+      await grantLibraryAccess(ctx, other.userId, library.libraryId, 'viewer');
+      const [book] = await ctx.db.select().from(schema.books).where(eq(schema.books.id, bookId));
+      const addPdf = async (name: string) => {
+        const [file] = await ctx.db
+          .insert(schema.bookFiles)
+          .values({
+            bookId,
+            libraryFolderId: book!.libraryFolderId,
+            absolutePath: join(library.folderPath, 'Persuasion', name),
+            relPath: join('Persuasion', name),
+            ino: 0n,
+            format: 'pdf',
+            role: 'content',
+            sizeBytes: 10,
+          })
+          .returning();
+        return file!;
+      };
+      const loser = await addPdf('Copy A.pdf');
+      const survivor = await addPdf('Copy B.pdf');
+      const at = (iso: string) => new Date(iso);
+      const row = (userId: number, bookFileId: number, pageIndex: number, title: string, updatedAt: Date, deletedAt: Date | null = null) => ({
+        userId,
+        bookId,
+        bookFileId,
+        pageIndex,
+        title,
+        createdAt: updatedAt,
+        updatedAt,
+        deletedAt,
+      });
+      const tie = at('2026-02-01T00:00:00Z');
+
+      await ctx.db
+        .insert(schema.bookmarks)
+        .values([
+          row(adminId, loser.id, 1, 'Loser file, newer', at('2026-04-01T00:00:00Z')),
+          row(adminId, survivor.id, 1, 'Survivor file, older', at('2026-01-01T00:00:00Z')),
+          row(adminId, loser.id, 2, 'Loser file, older', at('2026-01-01T00:00:00Z')),
+          row(adminId, survivor.id, 2, 'Survivor file, newer', at('2026-04-01T00:00:00Z')),
+          row(adminId, loser.id, 3, 'Loser file, tie', tie),
+          row(adminId, survivor.id, 3, 'Survivor file, tie', tie),
+          row(adminId, loser.id, 4, 'Loser file, alone', at('2026-01-01T00:00:00Z')),
+          row(adminId, loser.id, 6, 'Loser file, live', at('2026-01-01T00:00:00Z')),
+          row(adminId, survivor.id, 6, 'Survivor file, deleted', at('2026-04-01T00:00:00Z'), at('2026-04-02T00:00:00Z')),
+          row(other.userId, survivor.id, 1, 'Another reader, same page', at('2026-01-01T00:00:00Z')),
+        ]);
+
+      const consolidation = ctx.app.get(BookConsolidationService);
+      await ctx.db.transaction((tx) => consolidation.retireFile(tx, { bookId, loserFileId: loser.id, survivorFileId: survivor.id }));
+
+      const rows = await ctx.db.select().from(schema.bookmarks).where(eq(schema.bookmarks.bookId, bookId));
+      const liveOf = (userId: number) =>
+        Object.fromEntries(rows.filter((item) => item.userId === userId && item.deletedAt === null).map((item) => [item.pageIndex, item.title]));
+      expect(liveOf(adminId)).toEqual({
+        1: 'Loser file, newer',
+        2: 'Survivor file, newer',
+        3: 'Survivor file, tie',
+        4: 'Loser file, alone',
+        6: 'Loser file, live',
+      });
+      expect(liveOf(other.userId)).toEqual({ 1: 'Another reader, same page' });
+      expect(rows.filter((item) => item.deletedAt !== null).map((item) => [item.pageIndex, item.title])).toEqual([[6, 'Survivor file, deleted']]);
+      expect(rows.every((item) => item.bookFileId === survivor.id)).toBe(true);
+      expect(await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, loser.id))).toHaveLength(0);
     },
     SCENARIO_TIMEOUT_MS,
   );

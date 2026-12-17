@@ -10,9 +10,10 @@ const require = createRequire(join(client, "package.json"));
 const ts = require("typescript");
 const batchSize = process.env.BOOKORBIT_HEAVY_CHECK_ACTIVE === "1" ? 16 : 64;
 const { references } = JSON.parse(readFileSync(join(client, "tsconfig.json"), "utf8"));
+const nodeArgs = process.env.BOOKORBIT_HEAVY_CHECK_ACTIVE === "1" ? [] : ["--max-old-space-size=8192"];
 function check(path) {
   console.log(`Type checking client project ${path}`);
-  const result = spawnSync(process.execPath, [join(client, "node_modules/vue-tsc/bin/vue-tsc.js"), "--build", path, ...process.argv.slice(2)], {
+  const result = spawnSync(process.execPath, [...nodeArgs, join(client, "node_modules/vue-tsc/bin/vue-tsc.js"), "--build", path, ...process.argv.slice(2)], {
     cwd: client,
     stdio: "inherit",
   });
