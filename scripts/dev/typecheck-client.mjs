@@ -24,7 +24,7 @@ function check(path) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 for (const { path } of references) {
-  if (path !== "./tsconfig.vitest.json") {
+  if (path !== "./tsconfig.vitest.json" || process.env.BOOKORBIT_HEAVY_CHECK_ACTIVE !== "1") {
     check(path);
     continue;
   }
