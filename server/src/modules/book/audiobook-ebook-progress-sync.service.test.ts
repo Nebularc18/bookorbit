@@ -200,7 +200,10 @@ describe('AudiobookEbookProgressSyncService', () => {
     await expect(
       service.syncFromEbookProgress({ userId: 7, bookId: 5, bookFileId: 20, percentage: 75, cfi: 'epubcfi(/6/4)', sourceUpdatedAt: SOURCE_TIME }),
     ).resolves.toBe(true);
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 50, 50, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 50, 50, {
+      mirroredFromEbook: true,
+      sourceUpdatedAt: SOURCE_TIME,
+    });
   });
 
   it('maps accepted audiobook progress to both the normal and read-along EPUB', async () => {

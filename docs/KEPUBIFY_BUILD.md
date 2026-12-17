@@ -1,11 +1,11 @@
 # Bundled kepubify
 
-These six binaries use Go 1.27.4 to include the fix for CVE-2026-97054.
+These six binaries use Go 1.27.5 to include the fixes for CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, and CVE-2026-97053.
 Source: `pgaskin/kepubify` commit `9546034bc023891af5ce30709de6ae2dcf264628`.
 Keep the default reported version `v4-dev` because it participates in cached
 rendition identities. Compare decompressed conversion output when rebuilding.
 
-From a checkout of that source revision, using Go 1.27.4:
+From a checkout of that source revision, using Go 1.27.5:
 
 ```bash
 go get golang.org/x/text@v0.43.0 golang.org/x/sync@v0.24.0
