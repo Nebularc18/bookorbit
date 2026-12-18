@@ -473,6 +473,7 @@ export class RequestImportService implements OnApplicationBootstrap {
 
     await this.fulfillment.holdForReview(download, request, `this release contains ${choices.length} separate books, so one has to be chosen`, {
       releaseUnits: choices,
+      notice: { reviewCode: 'multiple_books', count: choices.length },
     });
   }
 
@@ -484,6 +485,7 @@ export class RequestImportService implements OnApplicationBootstrap {
       download,
       request,
       `this release is deeper or larger than BookOrbit reads (${MAX_SCAN_DEPTH} levels, ${MAX_SCAN_ENTRIES} entries), so importing it could take only part of the book`,
+      { notice: { reviewCode: 'release_too_large' } },
     );
   }
 

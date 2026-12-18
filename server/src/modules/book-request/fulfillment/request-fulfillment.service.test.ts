@@ -121,6 +121,7 @@ function makeService(
     gateway as never,
     events as never,
     shelfmark as never,
+    { canSee: vi.fn().mockResolvedValue(false) } as never,
   );
 
   return {
@@ -172,6 +173,12 @@ describe('RequestFulfillmentService.grab', () => {
     expect(shelfmark.add).toHaveBeenCalledWith(3, release.shelfmark);
     expect(clients.findPreferredEnabled).not.toHaveBeenCalled();
     expect(direct.add).not.toHaveBeenCalled();
+  });
+
+  it('withholds the saved library name from a moderator without library access', async () => {
+    const { service } = makeService();
+    const result = await service.grab(7, { magnet: MAGNET }, user());
+    expect(result).toMatchObject({ targetLibraryId: 2, targetLibraryName: null });
   });
 
   it('records the attempt before calling the client, so an add never outlives its row', async () => {
@@ -1354,13 +1361,13 @@ describe('RequestFulfillmentService.failDownload', () => {
     expect(notifier.notifyResponsible).toHaveBeenCalledWith(
       { id: 7, selfServe: false },
       NotificationType.BookRequestFailed,
-      expect.objectContaining({ meta: { requestId: 7, downloadId: 11 } }),
+      expect.objectContaining({ actionUrl: '/requests/7?tab=all', meta: expect.objectContaining({ requestId: 7, downloadId: 11 }) }),
     );
   });
 
   /** The prose is still written, so a client that does not know the code keeps showing it. */
   it('records a classified failure with its code and parameters beside the reason', async () => {
-    const { service, requests } = makeService();
+    const { service, requests, notifier } = makeService();
 
     await service.failDownload({ id: 11, requestId: 7 } as BookRequestDownloadRow, 'The downloaded content is not readable at /data/torrents/Dune', {
       code: 'DOWNLOAD_UNREADABLE',
@@ -1373,6 +1380,11 @@ describe('RequestFulfillmentService.failDownload', () => {
       failureCode: 'DOWNLOAD_UNREADABLE',
       failureMeta: { path: '/data/torrents/Dune' },
     });
+    expect(notifier.notifyResponsible).toHaveBeenCalledWith(
+      expect.anything(),
+      NotificationType.BookRequestFailed,
+      expect.objectContaining({ meta: expect.objectContaining({ code: 'DOWNLOAD_UNREADABLE', codeMeta: { path: '/data/torrents/Dune' } }) }),
+    );
   });
 
   it('drops a direct source URL when its attempt fails', async () => {

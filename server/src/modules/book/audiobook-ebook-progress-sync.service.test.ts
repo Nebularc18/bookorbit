@@ -58,7 +58,7 @@ function makePlaylist() {
     fileId: 30,
     durationSeconds: 100,
     sections: [],
-    resources: [],
+    resources: [{ href: 'OPS/audio.mp3', mediaType: 'audio/mpeg', size: 200 }],
     items: [
       {
         index: 0,
@@ -180,6 +180,30 @@ describe('AudiobookEbookProgressSyncService', () => {
     vi.clearAllMocks();
     mockStat.mockResolvedValue({ mtimeMs: 1234 } as never);
     mockBuildPlaylist.mockResolvedValue(makePlaylist());
+  });
+
+  it('syncs either encoding to the EPUB and resumes the preferred one from text', async () => {
+    const book = makeFiles();
+    book.files.push({ ...book.files[0]!, id: 11, format: 'm4b', absolutePath: '/library/audio.m4b', fileHash: 'version' });
+    const { service, bookRepo } = makeFixture(100, book);
+    for (const currentFileId of [10, 11]) {
+      await expect(
+        service.syncFromAudioProgress({ userId: 7, bookId: 5, currentFileId, positionSeconds: 75, percentage: 75, syncKobo: false }),
+      ).resolves.toBe(true);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenLastCalledWith(
+        expect.objectContaining({ fileId: 30, positionSeconds: 75, percentage: 75 }),
+      );
+    }
+    await expect(
+      service.syncFromAudioProgress({ userId: 7, bookId: 5, currentFileId: 30, positionSeconds: 75, percentage: 75, syncKobo: false }),
+    ).resolves.toBe(false);
+    await expect(
+      service.syncFromEbookProgress({ userId: 7, bookId: 5, bookFileId: 20, percentage: 75, cfi: 'epubcfi(/6/4)', sourceUpdatedAt: SOURCE_TIME }),
+    ).resolves.toBe(true);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 50, 50, {
+      mirroredFromEbook: true,
+      sourceUpdatedAt: SOURCE_TIME,
+    });
   });
 
   it('maps accepted audiobook progress to both the normal and read-along EPUB', async () => {
@@ -329,6 +353,22 @@ describe('AudiobookEbookProgressSyncService', () => {
       expect.objectContaining({ fileId: 30, percentage: 50, positionSeconds: 50, sourceUpdatedAt: SOURCE_TIME }),
     );
     expect(positionConverter.nearestFragmentForPosition).toHaveBeenCalledWith(expect.objectContaining({ bookFileId: 20, sourceBookFileId: 30 }));
+  });
+
+  it('keeps both positions when some of the declared narration audio is missing', async () => {
+    const playlist = makePlaylist();
+    const missingAudio = { href: 'OPS/missing.mp3', mediaType: 'audio/mpeg', size: 0 };
+    playlist.items[1]!.audioHref = missingAudio.href;
+    playlist.resources.push(missingAudio);
+    mockBuildPlaylist.mockResolvedValue(playlist);
+    const { service, bookRepo } = makeFixture();
+
+    await expect(service.syncFromEbookProgress({ userId: 7, bookId: 5, bookFileId: 30, percentage: 75, cfi: 'epubcfi(/6/4)' })).resolves.toBe(false);
+    await expect(
+      service.syncFromAudioProgress({ userId: 7, bookId: 5, currentFileId: 10, positionSeconds: 75, percentage: 75, syncKobo: true }),
+    ).resolves.toBe(false);
+    expect(bookRepo.upsertAudioProgress).not.toHaveBeenCalled();
+    expect(bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
   });
 
   it('places audiobook progress on the sentence being spoken when the narration leaves gaps in the audio', async () => {
@@ -559,6 +599,18 @@ describe('AudiobookEbookProgressSyncService', () => {
           mediaOverlaySectionIndex: section,
         }),
       );
+    });
+
+    it('validates a generated overlay against the original encoding even when another is preferred', async () => {
+      const { service, bookRepo } = withSourceMap();
+      const book = makeFiles(53);
+      book.files.push({ ...book.files[0]!, id: 11, format: 'm4b', absolutePath: '/library/audio.m4b', fileHash: 'version' });
+      bookRepo.findAudioEbookProgressSyncFiles.mockResolvedValue(book);
+      const progress = { userId: 7, bookId: 5, currentFileId: 11, positionSeconds: 9, percentage: 17, syncKobo: false };
+      await expect(service.syncFromAudioProgress(progress)).resolves.toBe(true);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(expect.objectContaining({ fileId: 30, positionSeconds: 17 }));
+      book.files[0]!.fileHash = 'changed';
+      await expect(service.syncFromAudioProgress(progress)).resolves.toBe(false);
     });
 
     it('refuses to carry audiobook progress if the source file has changed', async () => {
