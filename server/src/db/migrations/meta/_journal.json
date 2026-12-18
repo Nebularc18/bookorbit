@@ -1296,6 +1296,13 @@
       "when": 1797543188982,
       "tag": "0185_upstream_sync_20261217",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797588476483,
+      "tag": "0186_add_discover",
+      "breakpoints": true
     }
   ]
 }

@@ -214,6 +214,18 @@ export const SERVER_FEATURES = [
    * carry `clientKind`, and audio reader preferences accept speeds up to 4.
    */
   "audiobook-up-next",
+  /**
+   * CAWPILE scores set half stars from 0.5 to 5, the score rounded to a whole number and halved
+   * (`cawpileStars`). Servers without it band scores into whole stars: 9.0 and up five, 7.0 four,
+   * 4.6 three, 2.3 two, anything lower one.
+   */
+  "cawpile-half-stars",
+  /**
+   * Books from outside the library: `GET /discover/status` and the other `discover/*` routes, for
+   * readers with `discover_external`. Lookups answer 403 until the account setting
+   * `discoveryAcknowledged` is true, which `PATCH /users/me/settings` accepts.
+   */
+  "discover",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];
