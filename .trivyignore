@@ -2,4 +2,5 @@
 # (aarch64 index has been stalled at 2026-12-15 with busybox 1.37.0-r32 and sqlite-libs 3.54.1-r0).
 # Both packages are already patched on x86_64; remove this file once aarch64 publishes the updates.
 CVE-2026-38754 exp:2026-12-25
+CVE-2026-124747 exp:2026-12-25
 CVE-2026-119586 exp:2026-12-25
