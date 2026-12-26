@@ -72,8 +72,16 @@ function mountCard(book: BookCard, coverAspectRatio: '2/3' | '1/1' = '2/3', cove
   })
 }
 
-const { cardOverlays, formatBadgeStyle, bookSpineOverlay, bookShadowStrength, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } =
-  useDisplaySettings()
+const {
+  cardOverlays,
+  formatBadgeStyle,
+  bookSpineOverlay,
+  bookShadowStrength,
+  gridCardPrimaryLabel,
+  gridCardSecondaryLabel,
+  cardInfoMode,
+  bookCardPrimaryAction,
+} = useDisplaySettings()
 
 beforeEach(() => {
   routerPushMock.mockClear()
@@ -88,6 +96,7 @@ afterEach(() => {
   gridCardPrimaryLabel.value = 'hidden'
   gridCardSecondaryLabel.value = 'hidden'
   cardInfoMode.value = 'hover-overlay'
+  bookCardPrimaryAction.value = 'read'
 })
 
 const missingBook: BookCard = {
@@ -398,6 +407,26 @@ describe('BookCoverCard - present state', () => {
     expect(wrapper.get('[data-testid="grid-card-primary-action"]').attributes('aria-label')).toBe('Continue reading')
   })
 
+  it('switches the hover button to Peek when the preference changes', async () => {
+    activateI18nLocale('en')
+    const wrapper = mountCard({ ...presentBook, readingProgress: 20 })
+    const action = wrapper.get('[data-testid="grid-card-primary-action"]')
+
+    bookCardPrimaryAction.value = 'peek'
+    await nextTick()
+
+    expect(action.attributes('aria-label')).toBe('Peek without saving progress')
+    expect(action.get('[data-testid="grid-card-primary-label"]').text()).toBe('Peek')
+    expect(action.get('[data-testid="grid-card-primary-progress-label"]').text()).toBe('20%')
+    await action.trigger('click')
+
+    expect(routerPushMock).toHaveBeenCalledExactlyOnceWith({
+      name: 'reader',
+      params: { bookId: 2, fileId: 10 },
+      query: { format: 'epub', mode: 'peek' },
+    })
+  })
+
   it.each(['hover-overlay', 'below-cover'] as const)('distinguishes the Finished status from the Read action in %s mode', async (mode) => {
     activateI18nLocale('en')
     cardInfoMode.value = mode
@@ -427,7 +456,8 @@ describe('BookCoverCard - present state', () => {
     expect(action.get('[data-testid="grid-card-primary-progress"]').attributes('style')).toContain('width: 42%')
   })
 
-  it('offers book details as the main action when no file can be opened', async () => {
+  it.each(['read', 'peek'] as const)('offers book details when no file can be opened and the preference is %s', async (preference) => {
+    bookCardPrimaryAction.value = preference
     const wrapper = mountCard(missingBook)
     const action = wrapper.get('[data-testid="grid-card-primary-action"]')
 
@@ -872,7 +902,8 @@ describe('BookCoverCard - opening in a new tab', () => {
     expect(openSpy).not.toHaveBeenCalled()
   })
 
-  it('opens the reader in a new tab from the main action on Ctrl+click', async () => {
+  it.each(['read', 'peek'] as const)('opens the %s action in a new tab on Ctrl+click', async (preference) => {
+    bookCardPrimaryAction.value = preference
     const wrapper = mountCard(presentBook)
 
     await wrapper.get('[data-testid="grid-card-primary-action"]').trigger('click', { ctrlKey: true })
@@ -880,7 +911,7 @@ describe('BookCoverCard - opening in a new tab', () => {
     expect(routerResolveMock).toHaveBeenCalledWith({
       name: 'reader',
       params: { bookId: 2, fileId: 10 },
-      query: { format: 'epub' },
+      query: preference === 'peek' ? { format: 'epub', mode: 'peek' } : { format: 'epub' },
     })
     expect(openSpy).toHaveBeenCalledTimes(1)
   })

@@ -11,6 +11,7 @@ import {
   type DiscoveryMute,
   type DiscoveryMuteChange,
   type DiscoverySave,
+  type DiscoverySavedCount,
   type DiscoverySavedPage,
   type DiscoverySeedExclusion,
   type DiscoverySource,
@@ -32,6 +33,7 @@ import { SmartScopeService } from '../smart-scope/smart-scope.service';
 import { coverSourceUrl } from './discover-covers';
 import { DiscoverRepository } from './discover.repository';
 import { restoreWork, storeWork } from './discover-works';
+import type { StoredDiscoveryWork } from '../../db/schema';
 import {
   authorSeeds,
   byRelease,
@@ -50,6 +52,8 @@ function workHash(key: string) {
 }
 
 const PAGE = 50;
+/** Saved books checked against the library at a time when only their number is wanted. */
+const COUNT_BATCH = 500;
 /** Books read from a collection or smart scope before the most varied dozen are kept as seeds. */
 const SEED_POOL = 48;
 /** How far back Coming soon still shows a release. */
@@ -222,17 +226,31 @@ export class DiscoverService {
     const config = await this.requireAccess(user);
     const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
     const rows = await this.repo.savedWorks(user.id, offset, PAGE + 1);
-    const page = rows.slice(0, PAGE);
-    const candidates = page.flatMap(({ work }) =>
+    const listed = await this.withoutOwned(rows.slice(0, PAGE), libraryIds);
+    return {
+      works: listed.map(({ work, createdAt }) => ({ ...restoreWork(work, config), savedAt: createdAt.toISOString() })),
+      nextOffset: rows.length > PAGE ? offset + PAGE : undefined,
+    };
+  }
+
+  /** Counts what `saved` lists, so a book that has arrived since is in neither. */
+  async savedCount(user: RequestUser): Promise<DiscoverySavedCount> {
+    await this.requireAccess(user);
+    const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
+    let total = 0;
+    for (let offset = 0; ; offset += COUNT_BATCH) {
+      const rows = await this.repo.savedWorks(user.id, offset, COUNT_BATCH);
+      total += (await this.withoutOwned(rows, libraryIds)).length;
+      if (rows.length < COUNT_BATCH) return { total };
+    }
+  }
+
+  private async withoutOwned<T extends { work: StoredDiscoveryWork }>(rows: T[], libraryIds: number[]): Promise<T[]> {
+    const candidates = rows.flatMap(({ work }) =>
       work.links.map((link) => ({ provider: link.source, providerId: link.id, title: work.title, authors: work.authors })),
     );
     const owned = await this.repo.owned({ libraryIds }, candidates);
-    return {
-      works: page
-        .filter(({ work }) => !work.links.some((link) => owned.has(ownedKey({ provider: link.source, providerId: link.id }))))
-        .map(({ work, createdAt }) => ({ ...restoreWork(work, config), savedAt: createdAt.toISOString() })),
-      nextOffset: rows.length > PAGE ? offset + PAGE : undefined,
-    };
+    return rows.filter(({ work }) => !work.links.some((link) => owned.has(ownedKey({ provider: link.source, providerId: link.id }))));
   }
 
   /** "More like this" for a book outside the library: the site's own id, with the title and author to find it elsewhere. */
@@ -242,6 +260,7 @@ export class DiscoverService {
     const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
     const seed: Seed = {
       bookId: 0,
+      libraryId: null,
       title,
       author: author ?? null,
       asin: source === 'audible' ? id : null,
@@ -331,8 +350,8 @@ export class DiscoverService {
   }
 
   /**
-   * Asks each task's site, saved answers first. A site with nothing saved to show asks about a few
-   * seeds live; the rest wait in the cursor for "More". One seed (a book page) is always asked live.
+   * Show saved answers first. A live request can refresh stale releases or, with nothing saved
+   * to show, check a few new seeds. The rest wait in the cursor for "More".
    */
   private async gather(
     tasks: Task[],
@@ -342,47 +361,49 @@ export class DiscoverService {
     const fingerprint = createHash('sha256').update(JSON.stringify(key)).digest('hex').slice(0, 16);
     const [previous, bits] = cursor?.split('.') ?? [];
     if (cursor && previous !== fingerprint) throw new ConflictException('Discovery sources changed');
-    const pending = bits ? Number.parseInt(bits, 16) : (1 << tasks.length) - 1;
-    const remaining = tasks.filter((task) => pending & (1 << task.bit));
+    const mask = bits ? Number.parseInt(bits, 16) : (1 << tasks.length) - 1;
+    const remaining = tasks.filter((task) => mask & (1 << task.bit));
+    const pending = new Set(remaining);
     const sources = [...new Set(tasks.map((task) => task.source))];
     const signal = AbortSignal.timeout(12_000);
-    const found: Array<{ task: Task; candidates: Answer['candidates'] }> = [];
+    const found = new Map<Task, Answer['candidates']>();
     const failures: Task[] = [];
     const collect = async (batch: Task[], cacheOnly: boolean) => {
-      const missing: Task[] = [];
       await Promise.all(
         sources.map(async (source) => {
           const own = batch.filter((task) => task.source === source);
-          const results = await mapWithConcurrency(own, source.concurrency, (task) => task.lookup(cacheOnly, signal));
-          for (const [index, result] of results.entries()) {
-            const task = own[index];
-            if (result === 'miss') missing.push(task);
-            else if (result === 'unavailable') failures.push(task);
-            else if (Array.isArray(result)) found.push({ task, candidates: result });
-          }
+          await mapWithConcurrency(own, source.concurrency, async (task) => {
+            const result = await task.lookup(cacheOnly, signal);
+            if (result === 'miss') return;
+            if (result === 'unavailable') failures.push(task);
+            else if (typeof result === 'object' && !Array.isArray(result)) {
+              found.set(task, result.stale);
+              if (!cacheOnly) failures.push(task);
+            } else {
+              if (Array.isArray(result)) found.set(task, result);
+              pending.delete(task);
+            }
+          });
         }),
       );
-      return missing.sort((a, b) => a.bit - b.bit);
     };
-    let missing = cachedOnly || !(single || cursor) ? await collect(remaining, true) : remaining;
-    const live = (cachedOnly ? [] : sources).flatMap((source) =>
-      found.some(({ task, candidates }) => task.source === source && candidates.length)
-        ? []
-        : missing.filter((task) => task.source === source).slice(0, 3),
-    );
-    if (live.length) {
-      await collect(live, false);
-      missing = missing.filter((task) => !live.includes(task));
+    if (cachedOnly || !(single || cursor)) await collect(remaining, true);
+    if (!cachedOnly) {
+      const live = sources.flatMap((source) => {
+        const hasResults = remaining.some((task) => task.source === source && found.get(task)?.length);
+        return [...pending].filter((task) => task.source === source && (!hasResults || found.has(task))).slice(0, 3);
+      });
+      if (live.length) await collect(live, false);
     }
-    if (!single) missing.push(...failures);
-    const mask = missing.reduce((value, task) => value | (1 << task.bit), 0);
+    const nextMask = single ? 0 : [...pending].reduce((value, task) => value | (1 << task.bit), 0);
     const waits = [...new Set(failures.map((task) => task.source))].flatMap((source) => source.retryAfterSeconds ?? []);
     return {
-      answers: found
-        .sort((a, b) => a.task.bit - b.task.bit)
-        .map(({ task, candidates }) => ({ seed: task.seed, source: task.source.source, candidates })),
+      answers: remaining.flatMap((task) => {
+        const candidates = found.get(task);
+        return candidates ? [{ seed: task.seed, source: task.source.source, candidates }] : [];
+      }),
       failed: failures.length > 0,
-      nextCursor: mask ? fingerprint + '.' + mask.toString(16) : undefined,
+      nextCursor: nextMask ? fingerprint + '.' + nextMask.toString(16) : undefined,
       retryAfterSeconds: waits.length ? Math.min(...waits) : undefined,
     };
   }

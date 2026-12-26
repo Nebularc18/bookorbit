@@ -7,7 +7,7 @@ import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
-import { peekableFiles } from '../lib/peek-files'
+import { peekableFiles, peekLocation } from '../lib/peek-files'
 import BookPeekMenuItem from './BookPeekMenuItem.vue'
 import UpNextMenuItem from '@/features/audio-player/components/UpNextMenuItem.vue'
 import { cardMediaView } from '../lib/card-media'
@@ -21,6 +21,7 @@ import {
   BookText,
   Check,
   Download,
+  Eye,
   ExternalLink,
   FolderInput,
   FolderPlus,
@@ -224,6 +225,7 @@ const {
   gridCardPrimaryLabel,
   gridCardSecondaryLabel,
   cardInfoMode,
+  bookCardPrimaryAction,
 } = useDisplaySettings()
 const cardOverlays = computed(() => (props.quiet ? chosenOverlays.value.filter((overlay) => overlay === 'progress-bar') : chosenOverlays.value))
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
@@ -561,6 +563,7 @@ async function handleSetStatus(status: ReadStatus) {
 }
 
 const mediaReaderFile = computed(() => (props.mediaKind && !props.quickOpen ? primaryFile.value : null))
+const dockFile = computed(() => (isMissing.value ? null : (mediaReaderFile.value ?? primaryFile.value)))
 const canOpenPrimaryFile = computed(() => !isMissing.value && (mediaReaderFile.value != null || readerChoices.value.length > 0))
 const canReadOrListen = computed(
   () =>
@@ -581,6 +584,9 @@ const dockAction = computed<CardDockAction>(() => {
   }
   const progress = isUnderway.value ? props.book.readingProgress! : null
   const progressLabel = progress === null ? null : formatPercent(progress / 100)
+  if (bookCardPrimaryAction.value === 'peek' && dockFile.value) {
+    return { icon: Eye, label: t('book.actions.peek'), ariaLabel: t('book.actions.peekHint'), progress, progressLabel }
+  }
   if (canReadOrListen.value) {
     const label = t('book.actions.readOrListen')
     return { icon: BookOpen, label, ariaLabel: label, progress, progressLabel }
@@ -604,6 +610,12 @@ const dockAction = computed<CardDockAction>(() => {
 function handleDockPrimary(event: MouseEvent) {
   if (!canOpenPrimaryFile.value) {
     if (!openInNewTabIfRequested(event, detailsLocation.value)) openBookDetails()
+    return
+  }
+  if (bookCardPrimaryAction.value === 'peek' && dockFile.value) {
+    const location = peekLocation(props.book.id, dockFile.value)
+    if (openInNewTabIfRequested(event, location)) return
+    void router.push(location)
     return
   }
   const directFile = mediaReaderFile.value ?? (readerChoices.value.length === 1 ? readerChoices.value[0] : null)

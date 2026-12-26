@@ -1,6 +1,8 @@
-# Temporary 7-day ignore while Alpine 3.24 aarch64 APKINDEX catches up with x86_64
-# (aarch64 index has been stalled at 2026-12-15 with busybox 1.37.0-r32 and sqlite-libs 3.54.1-r0).
-# Both packages are already patched on x86_64; remove this file once aarch64 publishes the updates.
-CVE-2026-38754 exp:2026-12-25
-CVE-2026-124747 exp:2026-12-25
-CVE-2026-119586 exp:2026-12-25
+# Alpine 3.24 already ships these fixes for x86_64 (busybox r35, sqlite-libs r1) but the aarch64
+# repository still serves busybox r32 and sqlite-libs r0, so the arm64 image cannot be upgraded
+# yet and Trivy fails it. Low exposure here: wget only probes the local health endpoint, the app
+# runs no user-controlled shell input, and only the sqlite library is installed, not its CLI.
+# Each entry expires so the ignore cannot outlive the lag; delete the file once aarch64 catches up.
+CVE-2026-124747 exp:2027-01-08
+CVE-2026-38754 exp:2027-01-08
+CVE-2026-119586 exp:2027-01-08

@@ -1,4 +1,5 @@
 import { DISCOVERY_SOURCES, combineDiscoveryScores, type DiscoverSuggestion } from '@bookorbit/types'
+import { discoveryRatingSource, discoverySiteRatings } from './sources'
 
 function sourceRank(source: string) {
   const index = (DISCOVERY_SOURCES as readonly string[]).indexOf(source)
@@ -10,6 +11,17 @@ function sourceRank(source: string) {
  * server prefers, as they would had both answers arrived together.
  */
 function mergeSuggestion(earlier: DiscoverSuggestion, later: DiscoverSuggestion): DiscoverSuggestion {
+  // A refreshed catalog can correct a cover or release date. The same seeds add no new votes.
+  if (
+    earlier.links.length === 1 &&
+    later.links.length === 1 &&
+    earlier.links[0]?.source === later.links[0]?.source &&
+    earlier.reasons.length > 0 &&
+    earlier.reasons.length === later.reasons.length &&
+    earlier.reasons.every((reason, index) => reason.bookId === later.reasons[index]?.bookId)
+  ) {
+    return later
+  }
   const [primary, secondary] =
     sourceRank(later.links[0]?.source ?? '') < sourceRank(earlier.links[0]?.source ?? '') ? [later, earlier] : [earlier, later]
   const links = [...earlier.links, ...later.links.filter((link) => !earlier.links.some((known) => known.source === link.source))].sort(
@@ -22,6 +34,8 @@ function mergeSuggestion(earlier: DiscoverSuggestion, later: DiscoverSuggestion)
     if (parts.length) sourceScores[source] = combineDiscoveryScores(source, parts)
   }
   const rated = primary.rating !== undefined ? primary : secondary
+  const siteRatings = [...discoverySiteRatings(primary), ...discoverySiteRatings(secondary)]
+  const ratings = DISCOVERY_SOURCES.flatMap((source) => siteRatings.find((entry) => entry.source === source) ?? [])
   return {
     ...primary,
     coverUrl: primary.coverUrl ?? secondary.coverUrl,
@@ -31,6 +45,8 @@ function mergeSuggestion(earlier: DiscoverSuggestion, later: DiscoverSuggestion)
     durationSeconds: primary.durationSeconds ?? secondary.durationSeconds,
     rating: rated.rating,
     ratingCount: rated.ratingCount,
+    ratingSource: rated.rating === undefined ? undefined : discoveryRatingSource(rated),
+    ratings: ratings.length ? ratings : undefined,
     links,
     reasons,
     sourceScores,

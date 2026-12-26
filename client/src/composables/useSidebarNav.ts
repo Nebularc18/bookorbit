@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   BookPlus,
+  CalendarDays,
   Compass,
   Highlighter,
   History,
@@ -26,6 +27,7 @@ import { useBookRequestVisibility } from '@/features/book-requests/composables/u
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
 import { useDiscoveryAccess } from '@/features/discover/composables/useDiscovery'
+import { usePublicDemo } from '@/composables/usePublicDemo'
 import { formatList } from '@/i18n/formatters'
 
 /** `primary` is pinned on top; useSidebarLayout places the others among the list sections in the user's order. */
@@ -48,6 +50,8 @@ interface NavContext {
   jobs?: JobsNavState | null
   /** An admin has turned Discover on; its entry stays away otherwise. */
   discoverEnabled?: boolean
+  /** The server is a public demo: only the entries in PUBLIC_DEMO_NAV_IDS show. */
+  publicDemo?: boolean
 }
 
 export interface JobsNavState {
@@ -175,6 +179,14 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     isActive: (route) => route.name === 'reading-history',
   },
   {
+    id: 'reading-timeline',
+    labelKey: 'components.appHeader.readingTimeline',
+    icon: CalendarDays,
+    zone: 'reading',
+    to: { name: 'reading-timeline' },
+    isActive: (route) => route.name === 'reading-timeline',
+  },
+  {
     id: 'achievements',
     labelKey: 'components.appHeader.achievements',
     icon: Trophy,
@@ -296,7 +308,22 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
 ]
 
+/** Entries a public demo shows. An entry added later stays hidden there until it is listed. */
+const PUBLIC_DEMO_NAV_IDS: ReadonlySet<string> = new Set([
+  'dashboard',
+  'statistics',
+  'annotations',
+  'reading-history',
+  'reading-timeline',
+  'achievements',
+  'authors',
+  'series',
+  'magazines',
+  'genres',
+])
+
 export function isNavEntryAllowed(entry: SidebarNavEntry, context: NavContext): boolean {
+  if (context.publicDemo && !PUBLIC_DEMO_NAV_IDS.has(entry.id)) return false
   if (entry.permission !== undefined) {
     const required = Array.isArray(entry.permission) ? entry.permission : [entry.permission]
     if (!required.some((name) => context.hasPermission(name))) return false
@@ -329,6 +356,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { storyGuides } = useAppInfo()
   const { summary: jobsSummary } = useJobsSummary()
   const discoverEnabled = useDiscoveryAccess('page', false)
+  const { publicDemo } = usePublicDemo()
 
   /** A type this build does not know yet still reads as a job. */
   function jobTypeLabel(type: string): string {
@@ -373,6 +401,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       storyGuidesBuilding: storyGuides.value?.building === true,
       jobs: jobs.value,
       discoverEnabled: discoverEnabled.value,
+      publicDemo: publicDemo.value,
     }
   })
 

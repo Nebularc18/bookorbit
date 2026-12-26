@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, like, or } from 'drizzle-orm';
 import {
   DEFAULT_DISCOVERY_CONFIG,
   Permission,
@@ -7,6 +7,7 @@ import {
   type DiscoverSuggestion,
   type DiscoveryHiddenPage,
   type DiscoveryMute,
+  type DiscoverySavedCount,
   type DiscoverySavedPage,
 } from '@bookorbit/types';
 import * as schema from '../src/db/schema';
@@ -407,9 +408,9 @@ describe('Beyond your library', { timeout: 60_000 }, () => {
     await settings(user, { libraryVisibility: { hidden: { shelves: [hidden.libraryId] } } });
     const result = await suggestions(user, 'library');
     expect(result.suggestions[0].reasons).toMatchObject([
-      { bookId: favorite, kind: 'favorite' },
-      { bookId: finished, kind: 'finished' },
-      { bookId: recent, kind: 'library' },
+      { bookId: favorite, kind: 'favorite', libraryId: library.libraryId },
+      { bookId: finished, kind: 'finished', libraryId: library.libraryId },
+      { bookId: recent, kind: 'library', libraryId: library.libraryId },
     ]);
     expect(result.nextCursor).toBeUndefined();
     expect(catalog).toHaveBeenCalledTimes(3);
@@ -620,7 +621,11 @@ describe('Beyond your library', { timeout: 60_000 }, () => {
     );
     const path = 'books/' + (await add(library, 'Save source', 'B840000000'));
     const [keep, also] = (await suggestions(user, path)).suggestions;
-    const savedTitles = async (reader: TestUserSession) => (await get(reader, 'saved')).json<DiscoverySavedPage>().works.map((item) => item.title);
+    const savedTitles = async (reader: TestUserSession) => {
+      const titles = (await get(reader, 'saved')).json<DiscoverySavedPage>().works.map((item) => item.title);
+      expect((await get(reader, 'saved/count')).json<DiscoverySavedCount>()).toEqual({ total: titles.length });
+      return titles;
+    };
 
     expect((await send(user, 'PUT', 'saved', { workKey: keep.workKey, saved: true })).statusCode).toBe(400);
     expect((await send(user, 'PUT', 'saved', { workKey: keep.workKey, saved: true, work: work(keep) })).statusCode).toBe(204);
@@ -707,11 +712,93 @@ describe('Beyond your library', { timeout: 60_000 }, () => {
         ['Soon One', day(30)],
         ['Just Out', day(-10)],
       ]);
-      expect(result.suggestions[0].reasons).toEqual([{ bookId: loved, title: 'Loved One', kind: 'favorite' }]);
+      expect(result.suggestions[0].reasons).toEqual([{ bookId: loved, title: 'Loved One', kind: 'favorite', libraryId: library.libraryId }]);
       expect(catalog.mock.calls.at(-1)![0]).toContain('author=Ada+Stone');
 
       await enableGoodreads(false);
       expect(await suggestions(user, 'releases')).toMatchObject({ suggestions: [], outcome: 'noMatch' });
+    } finally {
+      catalog.mockImplementation(usual);
+    }
+  });
+
+  async function ageReleaseCatalogs(asins: string[]) {
+    const cache = schema.providerMetadataCache;
+    const aged = await ctx.db
+      .update(cache)
+      .set({ fetchedAt: new Date(Date.now() - 4 * 86_400_000) })
+      .where(and(eq(cache.namespace, 'discover'), eq(cache.provider, 'audible'), or(...asins.map((asin) => like(cache.payload, '%' + asin + '%')))))
+      .returning({ id: cache.id });
+    expect(aged).toHaveLength(asins.length);
+  }
+
+  it('keeps stale releases visible and retries their author on demand until Audible supplies the new answer', async () => {
+    const library = await createLibraryWithFolder(ctx);
+    const user = await reader(library);
+    const author = 'Rae Alder';
+    const bookId = await add(library, 'Earlier Work', null, author);
+    await ctx.db.insert(schema.userBookRatings).values({ userId: user.userId, bookId, rating: 5 });
+    const release = {
+      ...product,
+      asin: 'B860000010',
+      authors: [{ name: author }],
+      release_date: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+    };
+    catalog.mockResolvedValueOnce(Response.json({ products: [{ ...release, product_images: undefined }] }));
+    const first = await suggestions(user, 'releases');
+    expect(first.suggestions[0].coverUrl).toBeNull();
+    expect((await suggestions(user, 'releases?cached=true')).nextCursor).toBeUndefined();
+
+    await ageReleaseCatalogs([release.asin]);
+    const cached = await suggestions(user, 'releases?cached=true');
+    expect(cached.suggestions).toEqual(first.suggestions);
+    expect(cached.partial).toBe(false);
+    expect(cached.nextCursor).toBeTruthy();
+    expect(catalog).toHaveBeenCalledTimes(1);
+
+    catalog.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const failed = await suggestions(user, 'releases?cursor=' + cached.nextCursor);
+    expect(failed).toMatchObject({ partial: true, nextCursor: cached.nextCursor, suggestions: first.suggestions });
+    catalog.mockResolvedValueOnce(Response.json({ products: [release] }));
+    const refreshed = await suggestions(user, 'releases?cursor=' + failed.nextCursor);
+    expect(refreshed.suggestions).toMatchObject([{ workKey: first.suggestions[0].workKey, coverUrl: '/api/v1/discover/covers/audible/51HB4Bbk6tL' }]);
+    expect(refreshed.partial).toBe(false);
+    expect(refreshed.nextCursor).toBeUndefined();
+    expect(await suggestions(user, 'releases?cached=true')).toEqual(refreshed);
+    expect(catalog).toHaveBeenCalledTimes(3);
+  });
+
+  it('refreshes stale release catalogs in batches of three and skips fresh authors', async () => {
+    const library = await createLibraryWithFolder(ctx);
+    const user = await reader(library);
+    const authors = ['Erin Maple', 'Ali Moss', 'Ivy Ash', 'Jules Spruce', 'Sam Birch'];
+    for (const author of authors) {
+      const bookId = await add(library, 'Earlier by ' + author, null, author);
+      await ctx.db.insert(schema.userBookRatings).values({ userId: user.userId, bookId, rating: 5 });
+    }
+    const usual = catalog.getMockImplementation()!;
+    const releaseDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const asins = authors.map((_, index) => 'B87000000' + index);
+    catalog.mockImplementation((url) => {
+      const name = new URL(url).searchParams.get('author')!;
+      const asin = asins[authors.indexOf(name)];
+      return Promise.resolve(Response.json({ products: [{ ...product, asin, authors: [{ name }], release_date: releaseDate }] }));
+    });
+    try {
+      const first = await suggestions(user, 'releases');
+      await suggestions(user, 'releases?cursor=' + first.nextCursor);
+      expect(catalog).toHaveBeenCalledTimes(5);
+      catalog.mockClear();
+      await ageReleaseCatalogs(asins.slice(0, 4));
+
+      const refreshed = await suggestions(user, 'releases');
+      expect(refreshed.suggestions).toHaveLength(5);
+      expect(catalog).toHaveBeenCalledTimes(3);
+      expect(refreshed.nextCursor).toBeTruthy();
+      const last = await suggestions(user, 'releases?cursor=' + refreshed.nextCursor);
+      expect(last.suggestions).toHaveLength(1);
+      expect(last.nextCursor).toBeUndefined();
+      expect(catalog.mock.calls.map(([url]) => new URL(url).searchParams.get('author')).sort()).toEqual(authors.slice(0, 4).sort());
     } finally {
       catalog.mockImplementation(usual);
     }

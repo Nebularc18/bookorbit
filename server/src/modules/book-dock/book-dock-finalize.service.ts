@@ -64,12 +64,14 @@ import { NotificationService } from '../notification/notification.service';
 import { SeriesIdentityService } from '../../common/services/series-identity.service';
 import { SeriesMembershipService } from '../../common/services/series-membership.service';
 import { chapterProvenance, normalizeAudiobookChapters } from '../../common/utils/audiobook-chapters.utils';
+import { isInsideRoot } from '../../common/utils/file-move.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { resolveExistingPathSpelling } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
 import { normalizePublishedDate, publishedYearFromDateKey } from '../../common/utils/published-date.utils';
 import { buildPatternTokens, patternReferencesPrimaryVolume, patternReferencesToken } from '../../common/utils/pattern-tokens.utils';
 import { DB } from '../../db';
+import { applyEmbeddedSortTitles, captureSortInputs, refreshSortTitlesForBooks, setSortTitleOverride } from '../../db/book-sort-title';
 import * as schema from '../../db/schema';
 import { bookMetadata, bookNarrators, libraries, libraryFolders } from '../../db/schema';
 import { AppSettingsService } from '../app-settings/app-settings.service';
@@ -940,6 +942,15 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       const filedRow = rowAsFiled(row, reduced.files);
       const format = filedRow.format ?? extname(filedRow.fileName).toLowerCase().slice(1);
       const patternDestPath = await this.resolveDestination(library, folder.path, filedRow, format);
+      if (!isInsideRoot(folder.path, patternDestPath)) {
+        return {
+          fileId: row.id,
+          fileName: row.fileName,
+          row,
+          status: 'invalid_target',
+          message: 'The naming pattern places this file outside the library folder',
+        };
+      }
       const volume = await this.readIncomingVolume(library, filedRow, await this.namingPattern(library));
       let destPath = patternDestPath;
       if (override?.targetFileName) {
@@ -2113,10 +2124,22 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     };
     const patch = (await this.seriesIdentity?.resolveMetadataPatch(scalarFields)) ?? scalarFields;
 
+    const sortInputsBefore = await captureSortInputs(this.db, [bookId]);
     await this.db
       .update(bookMetadata)
       .set({ ...patch, ...buildAudioMetadataPatch(audio) })
       .where(eq(bookMetadata.bookId, bookId));
+    await refreshSortTitlesForBooks(this.db, [bookId], sortInputsBefore);
+    const chosen = pickedMetadata(row);
+    const hasPickedSortTitle = chosen !== null && Object.prototype.hasOwnProperty.call(chosen, 'sortTitle');
+    const pickedSortTitle = hasPickedSortTitle ? chosen.sortTitle?.trim() || null : undefined;
+    const embeddedSortTitle = row.embeddedMetadata?.sortTitle?.trim() || null;
+    const titleMatchesEmbedded = Boolean(meta.title?.trim()) && meta.title?.trim() === row.embeddedMetadata?.title?.trim();
+    if (pickedSortTitle !== undefined && pickedSortTitle !== embeddedSortTitle) {
+      if (pickedSortTitle !== null) await setSortTitleOverride(this.db, bookId, pickedSortTitle);
+    } else if (titleMatchesEmbedded && embeddedSortTitle) {
+      await applyEmbeddedSortTitles(this.db, [{ bookId, sortTitle: embeddedSortTitle, displayTitle: row.embeddedMetadata?.title }]);
+    }
     if (meta.seriesMemberships !== undefined) {
       const [primary, ...others] = meta.seriesMemberships;
       const memberships =
