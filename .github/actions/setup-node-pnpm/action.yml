@@ -31,13 +31,15 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
-    - name: Install the workspace's pnpm version
+    - name: Set up pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        run_install: false
+
+    - name: Resolve pnpm version
       id: pnpm
       shell: bash
-      run: |
-        package_manager=$(node -p 'require("./package.json").packageManager')
-        npm install --global "$package_manager"
-        echo "version=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+      run: echo "version=$(pnpm --version)" >> "$GITHUB_OUTPUT"
 
     # pnpm must be on PATH before its store path can be resolved for cache keying,
     # so caching is configured after installing pnpm.
@@ -56,10 +58,10 @@ runs:
         restore-keys: |
           ${{ runner.os }}-pnpm-${{ steps.pnpm.outputs.version }}-store-
 
-    # onnxruntime-node's postinstall runs during prefetch as well as installation. CI only uses the
-    # CPU binding bundled in the npm package, so skip the CUDA provider download in both steps.
+    # Only run pnpm fetch standalone when install is disabled; pnpm install --prefer-offline
+    # already resolves from the restored store in a single lockfile pass.
     - name: Prefetch dependencies
-      if: ${{ inputs.prefetch == 'true' }}
+      if: ${{ inputs.prefetch == 'true' && inputs.install != 'true' }}
       shell: bash
       env:
         ONNXRUNTIME_NODE_INSTALL: skip
@@ -70,4 +72,4 @@ runs:
       shell: bash
       env:
         ONNXRUNTIME_NODE_INSTALL: skip
-      run: pnpm install --frozen-lockfile
+      run: pnpm install --frozen-lockfile --prefer-offline
