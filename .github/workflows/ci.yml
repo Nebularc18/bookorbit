@@ -30,7 +30,7 @@ jobs:
   dependency-review:
     # Enable only when repository security analysis supports dependency review.
     if: github.event_name == 'pull_request' && vars.ENABLE_DEPENDENCY_REVIEW == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     continue-on-error: true
     steps:
@@ -43,7 +43,7 @@ jobs:
   pr-conventions:
     name: PR Conventions
     if: github.event_name == 'pull_request' && github.repository == 'bookorbit/bookorbit'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
       contents: read
@@ -264,7 +264,7 @@ jobs:
 
   detect-changes:
     name: Detect Changed Paths
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     needs: [dependency-review]
     timeout-minutes: 10
     if: >
@@ -372,7 +372,7 @@ jobs:
 
   lint:
     name: Lint (${{ matrix.package_label }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     needs: [dependency-review, detect-changes]
     timeout-minutes: 15
     if: >
@@ -443,7 +443,7 @@ jobs:
 
   typecheck:
     name: Type Check (${{ matrix.package_label }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     needs: [dependency-review, detect-changes]
     timeout-minutes: ${{ matrix.package == 'client' && 20 || 15 }}
     if: >
@@ -503,7 +503,7 @@ jobs:
 
   tests:
     name: Tests (${{ matrix.package_label }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     needs: [dependency-review, detect-changes]
     timeout-minutes: 20
     if: >
@@ -616,7 +616,7 @@ jobs:
 
   koreader-plugin:
     name: KOReader Plugin
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     needs: [dependency-review, detect-changes]
     timeout-minutes: 10
     if: >
@@ -667,7 +667,7 @@ jobs:
 
   obsidian-sync:
     name: Obsidian Sync
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     needs: [dependency-review, detect-changes]
     timeout-minutes: 10
     if: >
@@ -698,7 +698,7 @@ jobs:
 
   e2e-setup:
     name: Detect E2E Suites
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     needs: [detect-changes, lint, typecheck, tests]
     if: >
       always() &&
@@ -777,9 +777,9 @@ jobs:
             dockerfile: ./workers/read-aloud/Dockerfile
             cache_scope: worker-image
           - arch: amd64
-            runner: ubuntu-latest
+            runner: blacksmith-8vcpu-ubuntu-2404
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: blacksmith-4vcpu-ubuntu-2404-arm
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -827,7 +827,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     needs:
       - dependency-review
       - pr-conventions
