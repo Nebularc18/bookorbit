@@ -775,15 +775,12 @@ jobs:
   e2e-setup:
     name: Detect E2E Suites
     runs-on: ubuntu-latest
-    needs: [detect-changes, lint, typecheck, tests-server, tests-client]
+    needs: [dependency-review, detect-changes]
     if: >
       always() &&
       (github.event_name == 'schedule' || github.event_name == 'pull_request') &&
-      needs.detect-changes.result == 'success' &&
-      needs.lint.result == 'success' &&
-      needs.typecheck.result == 'success' &&
-      (needs.tests-server.result == 'success' || needs.tests-server.result == 'skipped') &&
-      (needs.tests-client.result == 'success' || needs.tests-client.result == 'skipped')
+      (needs.dependency-review.result == 'success' || needs.dependency-review.result == 'skipped') &&
+      needs.detect-changes.result == 'success'
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.build-matrix.outputs.matrix }}

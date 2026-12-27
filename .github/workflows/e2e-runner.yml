@@ -71,7 +71,9 @@ jobs:
           prefetch: "true"
 
       # The server shells out to these and the runner image ships neither.
+      # guard-mechanics only checks NestJS guard wiring and does not invoke media binaries.
       - name: Install media tools
+        if: inputs.suite-id != 'guard-mechanics'
         run: |
           # A third-party source on the runner image can refuse the update; these packages come from Ubuntu's.
           sudo apt-get update || echo "::warning::apt-get update failed for a package source"
