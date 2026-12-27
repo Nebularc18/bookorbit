@@ -417,29 +417,43 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           prefetch: "true"
 
-      - name: Run lint checks
+      - name: Restore ESLint cache
+        if: steps.has-changes.outputs.run == 'true'
+        id: eslint-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.package == 'server' && 'server/node_modules/.cache/eslint' || 'client/.eslintcache' }}
+          key: eslint-${{ runner.os }}-${{ matrix.package }}-${{ hashFiles('pnpm-lock.yaml', format('{0}/eslint.config.*', matrix.package)) }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ matrix.package }}-${{ hashFiles('pnpm-lock.yaml', format('{0}/eslint.config.*', matrix.package)) }}-
+
+      - name: Run lint and format checks
         if: steps.has-changes.outputs.run == 'true'
         shell: bash
         env:
           PACKAGE: ${{ matrix.package }}
         run: |
+          set -euo pipefail
           if [[ "$PACKAGE" == "server" ]]; then
+            # Server ESLint enforces prettier/prettier as an error on all src/ and test/ files.
             pnpm --filter server lint:check
           else
-            pnpm --filter client lint:check
+            pnpm --filter client lint:check &
+            lint_pid=$!
+            pnpm --filter client format:check &
+            fmt_pid=$!
+            status=0
+            wait "$lint_pid" || status=1
+            wait "$fmt_pid" || status=1
+            exit "$status"
           fi
 
-      - name: Run format checks
-        if: steps.has-changes.outputs.run == 'true'
-        shell: bash
-        env:
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          if [[ "$PACKAGE" == "server" ]]; then
-            pnpm --filter server format:check
-          else
-            pnpm --filter client format:check
-          fi
+      - name: Save ESLint cache
+        if: steps.has-changes.outputs.run == 'true' && github.event_name == 'push' && steps.eslint-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.package == 'server' && 'server/node_modules/.cache/eslint' || 'client/.eslintcache' }}
+          key: eslint-${{ runner.os }}-${{ matrix.package }}-${{ hashFiles('pnpm-lock.yaml', format('{0}/eslint.config.*', matrix.package)) }}-${{ github.sha }}
 
   typecheck:
     name: Type Check (${{ matrix.package_label }})
