@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { Permission, type DiscoverSuggestion, type DiscoveryHiddenWork } from '@bookorbit/types'
@@ -61,7 +61,7 @@ function calls(method?: string) {
     .map(([url, init]) => [url, init?.body ? JSON.parse(String(init.body)) : undefined])
 }
 
-async function open(path: string) {
+async function open(path: string, attachTo?: HTMLElement) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -71,7 +71,7 @@ async function open(path: string) {
     ],
   })
   await router.push(path)
-  const wrapper = mount(defineComponent({ render: () => h(RouterView) }), { global: { plugins: [router], stubs } })
+  const wrapper = mount(defineComponent({ render: () => h(RouterView) }), { attachTo, global: { plugins: [router], stubs } })
   await flushPromises()
   return { wrapper, router }
 }
@@ -171,6 +171,69 @@ describe('Discover page', () => {
     }
   })
 
+  it('offers three ways to combine slider cutoffs and uses ratings found on later pages', async () => {
+    status = { enabled: true, sources: ['audible', 'goodreads'] }
+    const audible = suggestion('Charlotte’s Web', { rating: 4.9, ratingSource: 'audible' })
+    const goodreads = suggestion(audible.title, {
+      rating: 4.2,
+      ratingSource: 'goodreads',
+      links: [{ source: 'goodreads', id: '42', url: 'https://www.goodreads.com/book/show/42' }],
+    })
+    routes['/api/v1/discover/library?cached=true'] = { suggestions: [audible, opener], outcome: 'ok', partial: false, nextCursor: 'next' }
+    routes['/api/v1/discover/library?cursor=next'] = { suggestions: [goodreads], outcome: 'ok', partial: false }
+    const { wrapper } = await open('/discover', document.body)
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Audiobooks')!
+      .trigger('click')
+    const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+    expect(trigger.text()).toBe('Any rating')
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    const panel = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Minimum rating"]')
+    const sliders = panel.findAll<HTMLInputElement>('input[type="range"]')
+    expect(sliders.map((slider) => slider.element.labels?.[0]?.textContent)).toEqual(['Goodreads', 'Audible'])
+    for (const slider of sliders) {
+      expect(slider.element.min).toBe('0')
+      expect(slider.element.max).toBe('5')
+      expect(slider.element.step).toBe('0.1')
+      expect(slider.attributes('aria-valuetext')).toBe('Any rating')
+    }
+    const [goodreadsSlider, audibleSlider] = sliders
+    await goodreadsSlider!.setValue('4')
+    await audibleSlider!.setValue('4.5')
+    expect(trigger.text()).toBe('Goodreads 4.0+, Audible 4.5+')
+    const match = panel.get<HTMLSelectElement>('select')
+    expect(match.element.value).toBe('available')
+    expect(wrapper.findAll('[data-work-key]')).toHaveLength(2)
+    await match.setValue('all')
+    expect(wrapper.findAll('[data-work-key]')).toHaveLength(0)
+    expect(calls().map(([url]) => url)).toEqual(['/api/v1/discover/status', '/api/v1/discover/saved/count', '/api/v1/discover/library?cached=true'])
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'More suggestions')!
+      .trigger('click')
+    await flushPromises()
+    const card = wrapper.get(`[data-work-key="${audible.workKey}"]`)
+    expect(card.findAll('[data-testid="discover-card-site-rating"]').map((score) => score.text())).toEqual(['4.9', '4.2'])
+    expect(wrapper.find('[data-work-key="opener"]').exists()).toBe(false)
+
+    await goodreadsSlider!.setValue('4.3')
+    expect(wrapper.findAll('[data-work-key]')).toHaveLength(0)
+    expect(goodreadsSlider!.attributes('aria-valuetext')).toBe('4.3+')
+    await match.setValue('available')
+    expect(wrapper.findAll('[data-work-key]').map((entry) => entry.attributes('data-work-key'))).toEqual(['opener'])
+    await match.setValue('any')
+    expect(wrapper.findAll('[data-work-key]')).toHaveLength(2)
+    await goodreadsSlider!.setValue('0')
+    expect(wrapper.findAll('[data-work-key]')).toHaveLength(2)
+    expect(trigger.text()).toBe('Audible 4.5+')
+    await flushPromises()
+    expect(JSON.parse(localStorage.getItem('bookorbit:7:discover-filters')!)).toMatchObject({ ratingMatch: 'any' })
+  })
+
   it('gives each site its own rating in the sheet and lifts the blurb’s capitals into a label', async () => {
     const both = suggestion('Both', {
       rating: 4.6,
@@ -205,7 +268,7 @@ describe('Discover page', () => {
   it('waits to be asked before looking up your reading, and opens on saved answers', async () => {
     routes['/api/v1/discover/library'] = { suggestions: [opener], outcome: 'ok', partial: false }
     const { wrapper } = await open('/discover')
-    expect(calls().map(([url]) => url)).toEqual(['/api/v1/discover/status', '/api/v1/discover/library?cached=true'])
+    expect(calls().map(([url]) => url)).toEqual(['/api/v1/discover/status', '/api/v1/discover/saved/count', '/api/v1/discover/library?cached=true'])
     expect(wrapper.find('[data-work-key="opener"]').exists()).toBe(true)
   })
 
@@ -264,5 +327,82 @@ describe('Discover page', () => {
     expect(recent.findAll('[data-work-key]').map((card) => card.attributes('data-work-key'))).toEqual(['latest', 'earlier'])
     expect(upcoming.findAll('[data-testid="discover-card-label"]')[1]!.text()).toMatch(/Mar 4, \d{4}/)
     expect(recent.findAll('[data-testid="discover-card-label"]')[1]!.text()).toBe('Jan 2, 2020')
+  })
+
+  it('shows cached releases until a click updates the cover and date on the same card', async () => {
+    const path = '/api/v1/discover/releases'
+    const cached = suggestion('Upcoming', { releaseDate: '2099-01-02' })
+    const coverUrl = '/api/v1/discover/covers/audible/art'
+    routes[path + '?cached=true'] = { suggestions: [cached], outcome: 'ok', partial: false, nextCursor: 'next' }
+    routes[path + '?cursor=next'] = { suggestions: [{ ...cached, coverUrl, releaseDate: '2099-02-03' }], outcome: 'ok', partial: false }
+    const { wrapper } = await open('/discover?tab=soon')
+    const releaseCalls = () => calls().filter(([url]) => url.startsWith(path))
+    expect(releaseCalls()).toEqual([[path + '?cached=true', undefined]])
+    expect(wrapper.find('[data-work-key="upcoming"] img').exists()).toBe(false)
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Check more authors')!
+      .trigger('click')
+    await flushPromises()
+    expect(releaseCalls()).toHaveLength(2)
+    expect(wrapper.findAll('[data-work-key="upcoming"]')).toHaveLength(1)
+    expect(wrapper.get('[data-work-key="upcoming"] img').attributes('src')).toBe(coverUrl)
+    expect(wrapper.get('[data-testid="discover-card-label"]').text()).toBe('Feb 3, 2099')
+  })
+
+  describe('the Saved count', () => {
+    const COUNT = '/api/v1/discover/saved/count'
+    const shown = (wrapper: Awaited<ReturnType<typeof open>>['wrapper']) => wrapper.find('[data-testid="discover-saved-count"]')
+    const counted = () => calls().filter(([url]) => url === COUNT).length
+
+    it('shows on every tab, is read out in full, and leaves the other tabs without one', async () => {
+      routes[COUNT] = { total: 1234 }
+      const { wrapper } = await open('/discover')
+      expect(shown(wrapper).text()).toBe('1.2K')
+      expect(shown(wrapper).attributes('aria-hidden')).toBe('true')
+      expect(wrapper.findAll('[role="tab"] .sr-only').map((text) => text.text())).toEqual(['1,234'])
+    })
+
+    it('shows nothing for an empty list or while Discover is off', async () => {
+      routes[COUNT] = { total: 0 }
+      const { wrapper } = await open('/discover')
+      expect(shown(wrapper).exists()).toBe(false)
+      wrapper.unmount()
+      forgetDiscoveryShelves()
+      mocks.api.mockClear()
+      status = { enabled: false, sources: [] }
+      await open('/discover')
+      expect(counted()).toBe(0)
+    })
+
+    it('moves the moment a book is unsaved, then follows the server', async () => {
+      routes[COUNT] = { total: 3 }
+      routes['/api/v1/discover/saved'] = { works: [{ ...toWork(opener), savedAt: '2026-12-01T00:00:00.000Z' }] }
+      const { wrapper } = await open('/discover?tab=saved')
+      expect(shown(wrapper).text()).toBe('3')
+      const answer = mocks.api.getMockImplementation()!
+      let finish!: (value: unknown) => void
+      mocks.api.mockImplementation((url, init) => (init?.method === 'PUT' ? new Promise((resolve) => (finish = resolve)) : answer(url, init)))
+      await wrapper.get('[data-work-key="opener"] button.group').trigger('click')
+      const unsave = wrapper.findAll('[data-testid="sheet"] button').find((button) => button.text() === 'Saved')!
+      await unsave.trigger('click')
+      expect(shown(wrapper).text()).toBe('2')
+      routes[COUNT] = { total: 1 }
+      finish(empty)
+      await flushPromises()
+      expect(shown(wrapper).text()).toBe('1')
+    })
+
+    it('goes back when the change is refused', async () => {
+      routes[COUNT] = { total: 3 }
+      routes['/api/v1/discover/saved'] = { works: [{ ...toWork(opener), savedAt: '2026-12-01T00:00:00.000Z' }] }
+      const { wrapper } = await open('/discover?tab=saved')
+      const answer = mocks.api.getMockImplementation()!
+      mocks.api.mockImplementation(async (url, init) => (init?.method === 'PUT' ? { ok: false } : answer(url, init)))
+      await wrapper.get('[data-work-key="opener"] button[aria-label]').trigger('click')
+      await flushPromises()
+      expect(shown(wrapper).text()).toBe('3')
+      expect(wrapper.find('[data-work-key="opener"] [data-testid="discover-card-saved"]').exists()).toBe(true)
+    })
   })
 })

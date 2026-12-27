@@ -226,6 +226,33 @@ export const SERVER_FEATURES = [
    * `discoveryAcknowledged` is true, which `PATCH /users/me/settings` accepts.
    */
   "discover",
+  /**
+   * Titles and series are filed under a Sort Title and a Sort Name, and every digit run compares as a
+   * number. Book detail carries `sortTitle`, `sortTitleSource` and `sortTitleLanguage`; metadata
+   * updates accept `sortTitle` (omitted leaves it, null returns it to automatic); `seriesInfo` carries
+   * `sortName`, `sortNameSource` and `sortNameLanguage`; `PUT /series/:seriesId/sort-name` sets or
+   * resets a Sort Name; `GET`/`PUT /user-preferences/title-order` choose Library Order or Original
+   * Title Order; and `POST /books/bulk-reset-sort-title` returns books to automatic sort titles.
+   */
+  "title-sorting",
+  /**
+   * `GET`/`PUT /user-preferences/book-requests` carry `librarySetups`, what a person asks for per
+   * library, a save keeps the fields it leaves out, and Discover reasons carry `libraryId`.
+   */
+  "book-request-library-setups",
+  /**
+   * `GET /reading-timeline/calendar`, `/reading-timeline/days` and `/reading-timeline/days/:day` answer
+   * every reading day; `PATCH /books/:bookId/sessions/:sessionId`, `POST /books/:bookId/sessions/move`
+   * and `/delete` change recorded sessions, which no device sync undoes; and `/reading-history` and its
+   * summary accept `libraryId`.
+   */
+  "reading-timeline",
+  /**
+   * An audiobook request can name a narrator: `narrator` on `POST /book-requests`, on the `audiobook`
+   * half of `POST /book-requests/pairs` and on every request returned, changed later with
+   * `POST /book-requests/:id/narrator`. Automation then grabs only a release that names them.
+   */
+  "book-request-narrator",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

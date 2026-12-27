@@ -545,11 +545,13 @@ export class KoreaderService {
       })
       .catch(() => undefined);
     const strongRereadEvidence = previousPercentage !== null && previousPercentage - bookorbitPercentage >= 10;
+    const positionUnchanged = previousPercentage !== null && Math.abs(previousPercentage - bookorbitPercentage) <= LATE_PUSH_PERCENT_EPSILON;
     await this.bookService.autoUpdateReadStatusForProgress(userId, bookFile, bookorbitPercentage, {
       origin: 'koreader',
       occurredAt: data.timestamp ? new Date(data.timestamp * 1000) : new Date(),
       timeZone,
       strongRereadEvidence,
+      positionUnchanged,
     });
     this.achievementEvents.emit(ACHIEVEMENT_EVENT_BOOK_PROGRESS_CHANGED, {
       userId,
@@ -1021,7 +1023,7 @@ export function isResetStartPosition(format: string | null | undefined, percenta
     // wherever it happens to be sitting. Paged formats need no such guard, because a page
     // number says exactly where the reader is however short the book.
     if (trimmed) {
-      return /^\/body\/DocFragment\[1\](\/|$)/.test(trimmed) && percentage <= RESET_CONVERGED_PERCENTAGE_FALLBACK;
+      return /^\/body(?:\[1\])?\/DocFragment\[1\](\/|$)/.test(trimmed) && percentage <= RESET_CONVERGED_PERCENTAGE_FALLBACK;
     }
   }
   return percentage <= RESET_CONVERGED_PERCENTAGE_FALLBACK;
