@@ -42,7 +42,7 @@ function sourceFiles(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
-      if (name === 'migrations' || name === 'schema' || name === 'node_modules') continue;
+      if (name === 'migrations' || name === 'schema' || name === 'scripts' || name === 'node_modules') continue;
       out.push(...sourceFiles(path));
     } else if (name.endsWith('.ts') && !/\.(test|spec|e2e-spec)\.ts$/.test(name) && name !== 'metadata.ts') {
       out.push(path);
