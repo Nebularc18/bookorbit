@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 import { execFile } from "node:child_process";
-import { rename, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { writeFileAtomically } from "../chart-kit/files.mjs";
 import { dateFromDayNumber, formatCount, formatDay, formatMonth, utcToday, dayNumber, weekStart } from "../chart-kit/format.mjs";
 import { HEAT, THEME } from "../chart-kit/theme.mjs";
 import { KEEP_CLEAR, chartFrame, circle, header, statBand, text } from "../chart-kit/svg.mjs";
@@ -186,17 +186,6 @@ export function renderSvg(calendar) {
     orbits: [{ cx: 650, cy: 104, rx: 150, ry: 40, rotate: -10, planetAt: [650, 134] }],
     keepClear: [...KEEP_CLEAR.statBand, ...KEEP_CLEAR.header, [20, GRID_Y - 22, 680, 7 * PITCH + 26], [20, legendY - 14, 680, 24]],
   });
-}
-
-async function writeFileAtomically(path, contents) {
-  const temporaryPath = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile(temporaryPath, contents, "utf8");
-    await rename(temporaryPath, path);
-  } catch (error) {
-    await unlink(temporaryPath).catch(() => {});
-    throw error;
-  }
 }
 
 export async function main(argv = process.argv.slice(2)) {

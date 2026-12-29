@@ -3,23 +3,13 @@ import { compare, hash } from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { CreateOpdsUserDto } from './dto/create-opds-user.dto';
 import { UpdateOpdsUserDto } from './dto/update-opds-user.dto';
 
 type Db = NodePgDatabase<typeof schema>;
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const directCode = (error as { code?: unknown }).code;
-  if (directCode === '23505') return true;
-
-  if (!(error instanceof Error)) return false;
-  const causeCode = (error.cause as { code?: unknown } | undefined)?.code;
-  return causeCode === '23505';
-}
 
 @Injectable()
 export class OpdsUserService {

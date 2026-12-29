@@ -4,6 +4,7 @@ import type { SQL } from 'drizzle-orm';
 import { and, asc, count, eq, inArray, isNull, lte, max, min, ne, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { authorEnrichmentQueue, authors, bookAuthors } from '../../db/schema';
@@ -437,12 +438,6 @@ export class AuthorEnrichmentRepository {
     if (clauses.length === 0) return null;
     return or(...clauses)!;
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const code = Reflect.get(error, 'code');
-  return code === '23505';
 }
 
 function resolveBatchSize(batchSize: number): number | null {

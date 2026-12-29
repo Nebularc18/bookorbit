@@ -126,7 +126,7 @@ export class UploadService {
     const event = 'upload.book';
     const startedAt = Date.now();
     this.logger.log(
-      `[${event}] [start] libraryId=${libraryId} userId=${user.id} folderId=${folderId ?? 'auto'} rawFilename="${rawFilename}" - upload started`,
+      `[${event}] [start] libraryId=${libraryId} userId=${user.id} folderId=${folderId ?? 'auto'} rawFilename="${sanitizeLogValue(rawFilename)}" - upload started`,
     );
 
     const library = await this.findLibraryOrFail(libraryId);

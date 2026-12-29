@@ -33,6 +33,7 @@ import * as schema from '../../db/schema';
 import { AUDIT_EVENT, AuditEventsService } from '../audit/audit-events.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { resolveUserAvatarUrl } from '../../common/utils/user-avatar-url';
 import { SystemMailService } from '../email/system-mail.service';
 import { UserService } from '../user/user.service';
@@ -69,16 +70,6 @@ function maskEmail(email: string): string {
   const at = email.indexOf('@');
   if (at <= 0) return '***';
   return `${email[0]}***@${email.slice(at + 1)}`;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const directCode = (error as { code?: unknown }).code;
-  if (directCode === '23505') return true;
-
-  if (!(error instanceof Error)) return false;
-  return (error.cause as { code?: unknown } | undefined)?.code === '23505';
 }
 
 @Injectable()
@@ -266,7 +257,7 @@ export class AuthService {
         user && user.active && !isLockedOut ? await this.recordFailedLoginAttempt(user.id, user.failedLoginAttempts ?? 0, now) : null;
       const lockedUntil = newlyLockedUntil ?? (isLockedOut ? (user?.lockedUntil ?? null) : null);
       this.logger.warn(
-        `[auth.login] [fail]${user ? ` userId=${user.id}` : ''} username=${dto.username} ip=${ip ?? 'unknown'} errorClass=UnauthorizedException error="${lockedUntil ? 'account locked' : 'invalid credentials'}" - login failed`,
+        `[auth.login] [fail]${user ? ` userId=${user.id}` : ''} username="${sanitizeLogValue(dto.username)}" ip=${ip ?? 'unknown'} errorClass=UnauthorizedException error="${lockedUntil ? 'account locked' : 'invalid credentials'}" - login failed`,
       );
       this.auditEvents.emit(AUDIT_EVENT, {
         userId: user?.id ?? null,
@@ -284,7 +275,7 @@ export class AuthService {
     if (isLockedOut && user.lockedUntil) {
       const retryAfterSeconds = Math.max(1, Math.ceil((user.lockedUntil.getTime() - now.getTime()) / 1000));
       this.logger.warn(
-        `[auth.login] [fail] userId=${user.id} username=${dto.username} ip=${ip ?? 'unknown'} errorClass=UnauthorizedException error="account locked" - login failed`,
+        `[auth.login] [fail] userId=${user.id} username="${sanitizeLogValue(dto.username)}" ip=${ip ?? 'unknown'} errorClass=UnauthorizedException error="account locked" - login failed`,
       );
       this.auditEvents.emit(AUDIT_EVENT, {
         userId: user.id,

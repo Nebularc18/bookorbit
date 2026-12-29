@@ -5,6 +5,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { EntityType, FirstClassEntityType } from '@bookorbit/types';
 import { INLINE_ENTITY_TYPES } from '@bookorbit/types';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { books, entityDuplicateCandidates, entityDuplicateScanStatus } from '../../db/schema';
@@ -181,7 +182,9 @@ export class DuplicateComputeService {
       this.logger.log(`[${event}] [end] entityType=${entityType} durationMs=${Date.now() - startedAt} totalPairs=${totalPairs} - compute completed`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`[${event}] [fail] entityType=${entityType} durationMs=${Date.now() - startedAt} error="${msg}" - compute failed`);
+      this.logger.warn(
+        `[${event}] [fail] entityType=${entityType} durationMs=${Date.now() - startedAt} error="${sanitizeLogValue(msg)}" - compute failed`,
+      );
 
       await this.db
         .update(entityDuplicateScanStatus)

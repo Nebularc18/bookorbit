@@ -241,6 +241,17 @@ describe('TagStrategy (JunctionEntityStrategy)', () => {
       await expect(strategy.merge({ targetId: 99, sourceIds: [1, 2], userId: 1 })).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it('filters targetId out of sourceIds so a self-merge does not delete the target entity', async () => {
+      const { transaction } = makeTransactionMock();
+      const strategy = makeStrategy({ transaction });
+      vi.spyOn(strategy, 'findEntityById').mockResolvedValue({ id: 5, name: 'Fantasy' });
+
+      const result = await strategy.merge({ targetId: 5, sourceIds: [5], userId: 1 });
+
+      expect(result).toEqual({ affectedBookIds: [] });
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
     it('inserts junction rows for target and deletes sources inside a transaction', async () => {
       const { transaction, tx, insert, insertValues, insertOnConflict, deleteFrom, deleteWhere } = makeTransactionMock();
 

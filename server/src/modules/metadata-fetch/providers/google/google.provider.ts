@@ -68,13 +68,14 @@ export class GoogleProvider implements IdentifiableProvider {
     if (!enabled || !apiKey.trim()) return null;
     const url = this.buildUrl(`/volumes/${providerId}`, {}, apiKey);
     const startedAt = Date.now();
-    this.logger.log(`[google] [start] op=lookup providerId="${providerId}"`);
+    const safeProviderId = sanitizeLogValue(providerId);
+    this.logger.log(`[google] [start] op=lookup providerId="${safeProviderId}"`);
 
     try {
       const res = await fetchWithThrottle(url, { signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT, signal) });
       if (!res.ok) {
         this.logger.warn(
-          `[google] [fail] op=lookup providerId="${providerId}" status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`,
+          `[google] [fail] op=lookup providerId="${safeProviderId}" status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`,
         );
         return null;
       }
@@ -82,17 +83,17 @@ export class GoogleProvider implements IdentifiableProvider {
       if (item.error !== undefined || typeof item.id !== 'string') markProviderFailed('google.lookup: api error body');
       const mapped = mapGoogleVolume(item);
       this.logger.log(
-        `[google] [end] op=lookup providerId="${providerId}" status=${res.status} found=${mapped != null} durationMs=${Date.now() - startedAt}`,
+        `[google] [end] op=lookup providerId="${safeProviderId}" status=${res.status} found=${mapped != null} durationMs=${Date.now() - startedAt}`,
       );
       return mapped;
     } catch (err) {
       if (err instanceof ProviderThrottleError) {
-        this.logger.warn(`[google] [fail] op=lookup providerId="${providerId}" durationMs=${Date.now() - startedAt} message="throttled"`);
+        this.logger.warn(`[google] [fail] op=lookup providerId="${safeProviderId}" durationMs=${Date.now() - startedAt} message="throttled"`);
         throw err;
       }
       markProviderFailed('google.lookup: unusable response');
       this.logger.warn(
-        `[google] [fail] op=lookup providerId="${providerId}" durationMs=${Date.now() - startedAt} message="${err instanceof Error ? err.message : String(err)}"`,
+        `[google] [fail] op=lookup providerId="${safeProviderId}" durationMs=${Date.now() - startedAt} message="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}"`,
       );
       throw err;
     }

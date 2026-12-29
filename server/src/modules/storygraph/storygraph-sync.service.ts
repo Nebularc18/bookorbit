@@ -53,7 +53,7 @@ function isSuccessStatus(status: number): boolean {
 @Injectable()
 export class StorygraphSyncService {
   private readonly logger = new Logger(StorygraphSyncService.name);
-  private readonly cancelRequests = new Set<number>();
+  private readonly cancelledRunIds = new Set<number>();
   private readonly syncStatusEvents = new Subject<{ userId: number; status: StorygraphActiveSyncStatus | null }>();
   private readonly activeSyncs = new Map<number, StorygraphActiveSyncStatus>();
   private readonly syncRunStartedAt = new Map<number, number>();
@@ -251,10 +251,12 @@ export class StorygraphSyncService {
       this.logger.error(
         `[storygraph.sync_all] [fail] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} errorClass=${err?.constructor?.name ?? 'Error'} error="${error}" - sync all crashed`,
       );
-      this.cancelRequests.delete(userId);
-      this.activeSyncs.delete(userId);
-      this.syncRunStartedAt.delete(userId);
-      this.emitSyncStatus(userId, null);
+      this.cancelledRunIds.delete(runId);
+      if (this.activeSyncs.get(userId)?.runId === runId) {
+        this.activeSyncs.delete(userId);
+        this.syncRunStartedAt.delete(userId);
+        this.emitSyncStatus(userId, null);
+      }
     });
 
     return runId;
@@ -263,7 +265,7 @@ export class StorygraphSyncService {
   cancelSync(userId: number): void {
     const run = this.activeSyncs.get(userId);
     if (!run) return;
-    this.cancelRequests.add(userId);
+    this.cancelledRunIds.add(run.runId);
     this.activeSyncs.delete(userId);
     this.emitSyncStatus(userId, { ...run, status: 'cancelled' });
     this.emitSyncStatus(userId, null);
@@ -334,7 +336,7 @@ export class StorygraphSyncService {
       const settings = await this.settingsService.getSettings(userId);
       if (!settings.effectiveEnabled) {
         skipped += Math.max(0, totalBooks - (synced + skipped + failed));
-        this.emitProgress(userId, { synced, skipped, failed });
+        this.emitProgress(userId, runId, { synced, skipped, failed });
         break;
       }
 
@@ -350,9 +352,11 @@ export class StorygraphSyncService {
       for (const book of books) {
         afterBookId = book.bookId;
 
-        if (this.cancelRequests.has(userId)) {
-          this.cancelRequests.delete(userId);
-          this.syncRunStartedAt.delete(userId);
+        if (this.cancelledRunIds.has(runId)) {
+          this.cancelledRunIds.delete(runId);
+          if (this.activeSyncs.get(userId)?.runId === runId) {
+            this.syncRunStartedAt.delete(userId);
+          }
           this.logger.log(
             `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} status=cancelled - cancelled mid-run`,
           );
@@ -361,20 +365,20 @@ export class StorygraphSyncService {
 
         if (book.status === 'unread') {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          this.emitProgress(userId, runId, { synced, skipped, failed });
           continue;
         }
 
         const state = stateByBookId.get(book.bookId);
         if (!this.resolveBookSyncDecision(settings, book, state, true).syncEnabled) {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          this.emitProgress(userId, runId, { synced, skipped, failed });
           continue;
         }
 
         if (!this.hasChanges(book, state)) {
           skipped++;
-          this.emitProgress(userId, { synced, skipped, failed });
+          this.emitProgress(userId, runId, { synced, skipped, failed });
           continue;
         }
 
@@ -383,18 +387,20 @@ export class StorygraphSyncService {
         else if (result === 'skipped') skipped++;
         else failed++;
 
-        this.emitProgress(userId, { synced, skipped, failed });
+        this.emitProgress(userId, runId, { synced, skipped, failed });
       }
     }
 
     // Handle cancel requested after the last book was processed (loop exited without hitting the top check)
-    if (this.cancelRequests.has(userId)) {
-      this.cancelRequests.delete(userId);
+    if (this.cancelledRunIds.has(runId)) {
+      this.cancelledRunIds.delete(runId);
       this.logger.log(
         `[storygraph.sync_all] [end] userId=${userId} runId=${runId} durationMs=${Date.now() - startedAt} status=cancelled - cancelled after last book`,
       );
-      this.activeSyncs.delete(userId);
-      this.syncRunStartedAt.delete(userId);
+      if (this.activeSyncs.get(userId)?.runId === runId) {
+        this.activeSyncs.delete(userId);
+        this.syncRunStartedAt.delete(userId);
+      }
       return;
     }
 
@@ -405,18 +411,17 @@ export class StorygraphSyncService {
     );
 
     const current = this.activeSyncs.get(userId);
-    if (current) {
+    if (current?.runId === runId) {
       this.emitSyncStatus(userId, { ...current, status: 'completed' });
+      this.activeSyncs.delete(userId);
+      this.syncRunStartedAt.delete(userId);
+      this.emitSyncStatus(userId, null);
     }
-    this.activeSyncs.delete(userId);
-    this.syncRunStartedAt.delete(userId);
-    this.emitSyncStatus(userId, null);
   }
 
-  private emitProgress(userId: number, counts: { synced: number; skipped: number; failed: number }): void {
+  private emitProgress(userId: number, runId: number, counts: { synced: number; skipped: number; failed: number }): void {
     const activeStatus = this.activeSyncs.get(userId);
-    if (!activeStatus) {
-      this.emitSyncStatus(userId, null);
+    if (!activeStatus || activeStatus.runId !== runId) {
       return;
     }
     // Emit a fresh snapshot: mutating the stored object in place would make the stream's

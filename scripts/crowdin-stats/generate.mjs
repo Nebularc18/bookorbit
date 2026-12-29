@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
-import { rename, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { writeFileAtomically } from "../chart-kit/files.mjs";
 import { dayNumber, formatCount, formatDay, round, utcToday } from "../chart-kit/format.mjs";
 import { THEME } from "../chart-kit/theme.mjs";
 import { KEEP_CLEAR, chartFrame, circle, header, line, rect, statBand, text } from "../chart-kit/svg.mjs";
@@ -426,17 +426,6 @@ export function generateSvg(statsData, { updatedAt = utcToday() } = {}) {
       [20, height - 46, 680, 40],
     ],
   });
-}
-
-async function writeFileAtomically(path, contents) {
-  const temporaryPath = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile(temporaryPath, contents, "utf8");
-    await rename(temporaryPath, path);
-  } catch (error) {
-    await unlink(temporaryPath).catch(() => {});
-    throw error;
-  }
 }
 
 export async function run(argv = process.argv.slice(2)) {

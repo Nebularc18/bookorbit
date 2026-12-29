@@ -116,4 +116,20 @@ describe('StatisticsService', () => {
     expect(firstB.items[0]?.genre).toBe('B');
     expect(secondA).toEqual(firstA);
   });
+
+  it('includes exemptRequestsFromUserId in the cache key', async () => {
+    const { service, repo } = makeService();
+    repo.genreDistribution
+      .mockResolvedValueOnce({ items: [{ id: 1, genre: 'WithoutExempt', count: 5 }], unknownCount: 0 })
+      .mockResolvedValueOnce({ items: [{ id: 1, genre: 'WithExempt', count: 6 }], unknownCount: 0 });
+    const baseUser = makeUser();
+    const exemptUser = { ...baseUser, contentFilters: { ...baseUser.contentFilters, exemptRequestsFromUserId: baseUser.id } };
+
+    const first = await service.getGenreDistribution(baseUser, {});
+    const second = await service.getGenreDistribution(exemptUser, {});
+
+    expect(repo.genreDistribution).toHaveBeenCalledTimes(2);
+    expect(first.items[0]?.genre).toBe('WithoutExempt');
+    expect(second.items[0]?.genre).toBe('WithExempt');
+  });
 });

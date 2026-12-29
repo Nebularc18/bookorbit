@@ -162,9 +162,11 @@ function isAllowedAttribute(attr: string, value: unknown): boolean {
   if (typeof value !== 'string' && typeof value !== 'number') return false;
   const text = String(value);
   if (/javascript:|data:|<|>/i.test(text)) return false;
-  if (/url\s*\(/i.test(text)) {
+  const urlOpens = text.match(/url\s*\(/gi);
+  if (urlOpens) {
     // Only allow local URL references (e.g., url(#some-id))
-    if (!/url\s*\(\s*['"]?#[a-zA-Z0-9_-]+['"]?\s*\)/i.test(text)) {
+    const urls = text.match(/url\s*\([^)]*\)/gi);
+    if (!urls || urls.length !== urlOpens.length || urls.some((u) => !/^url\s*\(\s*['"]?#[a-zA-Z0-9_-]+['"]?\s*\)$/i.test(u))) {
       return false;
     }
   }

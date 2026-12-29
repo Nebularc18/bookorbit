@@ -62,7 +62,11 @@ export async function startHardcoverSync(): Promise<{ runId: number }> {
 }
 
 export async function cancelHardcoverSync(): Promise<void> {
-  await api(`${BASE}/sync`, { method: 'DELETE' })
+  const res = await api(`${BASE}/sync`, { method: 'DELETE' })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error((body as { message?: string }).message ?? 'Failed to cancel sync')
+  }
 }
 
 export async function fetchHardcoverSyncStatus(): Promise<HardcoverActiveSyncStatus | null> {

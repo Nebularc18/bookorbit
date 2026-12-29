@@ -223,13 +223,27 @@ async function extractRar(archivePath: string, targetDirectory: string, budget: 
     targetDirectory,
     budget,
   );
+  const destinations = new Map(planned.map((entry) => [entry.path, entry.destination]));
   const wanted = new Set(planned.map((entry) => entry.path));
 
   try {
-    // The generator is lazy: extraction only happens as it is walked.
+    // The generator is lazy: extraction only happens as it is walked. Verify actual extracted
+    // sizes on disk against the runtime ceilings in case archive headers lied about unpSize.
     const extracted = extractor.extract({ files: (header) => wanted.has(header.name) });
-    for (const _file of extracted.files) void _file;
+    for (const file of extracted.files) {
+      const destination = destinations.get(file.fileHeader.name);
+      if (!destination) continue;
+      const { size: written } = await stat(destination);
+      if (written > ARCHIVE_BOUNDS.maxEntryBytes) {
+        throw new ReleaseArchiveError('The archive contains a file larger than BookOrbit will extract');
+      }
+      budget.writtenBytes += written;
+      if (budget.writtenBytes > ARCHIVE_BOUNDS.maxTotalBytes) {
+        throw new ReleaseArchiveError('The archive expands to more than BookOrbit will extract');
+      }
+    }
   } catch (error) {
+    if (error instanceof ReleaseArchiveError) throw error;
     // A multi-volume set that is missing volumes fails here rather than silently importing the
     // part that happened to be readable, which is the outcome worth protecting against.
     const reason = (error as { reason?: string }).reason;

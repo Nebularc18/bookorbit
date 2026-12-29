@@ -298,8 +298,12 @@ export class UploadSessionService implements OnApplicationBootstrap {
   async cleanupExpired(): Promise<void> {
     const rows = await this.repo.findExpiredReceiving(new Date());
     for (const row of rows) {
-      await this.repo.update(row.id, { status: 'expired', completedAt: new Date() });
-      await this.storageService.cleanup(row.stagingPath);
+      await this.withLock(row.id, async () => {
+        const current = await this.repo.findById(row.id);
+        if (!current || current.status !== 'receiving') return;
+        await this.repo.update(current.id, { status: 'expired', completedAt: new Date() });
+        await this.storageService.cleanup(current.stagingPath);
+      });
     }
     await this.repo.deleteTerminalBefore(new Date(Date.now() - UPLOAD_SESSION_RETENTION_MS));
   }

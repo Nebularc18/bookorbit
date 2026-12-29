@@ -446,13 +446,13 @@ describe('MissingResourcesService', () => {
       expect(result).toMatchObject({ category: 'broken_covers', requested: 2, cleaned: 1, skipped: 1 });
     });
 
-    it('ignores ids the sweep never reported', async () => {
+    it('ignores ids the sweep never reported and restricts cleanup to editable libraries', async () => {
       const { service, repo } = setup();
       await runSweep(service);
 
       const result = await service.cleanBrokenCovers(user, { bookIds: [99] });
 
-      expect(repo.filterBookIdsWithCoverSource).toHaveBeenCalledWith([], [1, 2]);
+      expect(repo.filterBookIdsWithCoverSource).toHaveBeenCalledWith([], [1]);
       expect(result).toMatchObject({ cleaned: 0, skipped: 1 });
     });
   });

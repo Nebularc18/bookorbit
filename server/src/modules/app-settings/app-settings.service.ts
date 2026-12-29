@@ -27,6 +27,7 @@ import {
 } from '@bookorbit/types';
 
 import { StatsCache } from '../../common/cache/stats-cache';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { storageConfig } from '../../config/config';
 import {
   AI_MANAGED_SETTING_PREFIX,
@@ -413,7 +414,9 @@ export class AppSettingsService {
       if (!isOidcDiscoveryDoc(json)) {
         throw new BadRequestException('Provider returned an invalid discovery document');
       }
-      this.logger.log(`[app-settings.oidc_test] [end] issuerUri=${uri} durationMs=${Date.now() - start} - OIDC connection test succeeded`);
+      this.logger.log(
+        `[app-settings.oidc_test] [end] issuerUri="${sanitizeLogValue(uri)}" durationMs=${Date.now() - start} - OIDC connection test succeeded`,
+      );
       return {
         success: true,
         issuer: json.issuer,
@@ -430,14 +433,16 @@ export class AppSettingsService {
       const durationMs = Date.now() - start;
       const errorClass = err instanceof Error ? err.constructor.name : 'UnknownError';
       const message = err instanceof Error ? err.message : String(err);
+      const safeUri = sanitizeLogValue(uri);
+      const safeMessage = sanitizeLogValue(message);
       if (err instanceof BadRequestException) {
         this.logger.warn(
-          `[app-settings.oidc_test] [fail] issuerUri=${uri} durationMs=${durationMs} errorClass=${errorClass} error="${message}" - OIDC test rejected by provider`,
+          `[app-settings.oidc_test] [fail] issuerUri="${safeUri}" durationMs=${durationMs} errorClass=${errorClass} error="${safeMessage}" - OIDC test rejected by provider`,
         );
         throw err;
       }
       this.logger.warn(
-        `[app-settings.oidc_test] [fail] issuerUri=${uri} durationMs=${durationMs} errorClass=${errorClass} error="${message}" - OIDC connection test failed`,
+        `[app-settings.oidc_test] [fail] issuerUri="${safeUri}" durationMs=${durationMs} errorClass=${errorClass} error="${safeMessage}" - OIDC connection test failed`,
       );
       throw new BadRequestException(`OIDC connection test failed: ${message}`);
     } finally {

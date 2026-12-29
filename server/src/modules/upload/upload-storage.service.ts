@@ -156,7 +156,9 @@ export class UploadStorageService {
       if (err.code !== 'ENOENT') {
         const errorClass = err.name ?? 'Error';
         const errorMessage = sanitizeLogValue(err.message);
-        this.logger.warn(`[upload.storage_cleanup] [fail] path="${tempPath}" errorClass=${errorClass} error="${errorMessage}" - file cleanup failed`);
+        this.logger.warn(
+          `[upload.storage_cleanup] [fail] path="${sanitizeLogValue(tempPath)}" errorClass=${errorClass} error="${errorMessage}" - file cleanup failed`,
+        );
       }
     });
   }
