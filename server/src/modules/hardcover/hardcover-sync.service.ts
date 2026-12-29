@@ -202,7 +202,7 @@ function toDateString(d: Date | null | undefined): string | null {
 @Injectable()
 export class HardcoverSyncService {
   private readonly logger = new Logger(HardcoverSyncService.name);
-  private readonly cancelRequests = new Set<number>();
+  private readonly cancelledRunIds = new Set<number>();
   private readonly syncStatusEvents = new Subject<{ userId: number; status: HardcoverActiveSyncStatus | null }>();
   private readonly activeSyncs = new Map<number, HardcoverActiveSyncStatus>();
   private readonly bookSyncLocks = new Map<string, Promise<void>>();
@@ -309,9 +309,11 @@ export class HardcoverSyncService {
       this.logger.error(
         `[hardcover.sync_all] [fail] userId=${userId} runId=${runId} errorClass=${err?.constructor?.name ?? 'Error'} error="${error}" - sync all crashed`,
       );
-      this.cancelRequests.delete(userId);
-      this.activeSyncs.delete(userId);
-      this.emitSyncStatus(userId, null);
+      this.cancelledRunIds.delete(runId);
+      if (this.activeSyncs.get(userId)?.runId === runId) {
+        this.activeSyncs.delete(userId);
+        this.emitSyncStatus(userId, null);
+      }
     });
 
     return runId;
@@ -320,7 +322,7 @@ export class HardcoverSyncService {
   cancelSync(userId: number): void {
     const run = this.activeSyncs.get(userId);
     if (!run) return;
-    this.cancelRequests.add(userId);
+    this.cancelledRunIds.add(run.runId);
     this.activeSyncs.delete(userId);
     this.emitSyncStatus(userId, null);
     this.logger.log(`[hardcover.sync_all] userId=${userId} runId=${run.runId} - sync cancelled`);
@@ -492,8 +494,8 @@ export class HardcoverSyncService {
     let skipped = 0;
 
     for (const book of books) {
-      if (this.cancelRequests.has(userId)) {
-        this.cancelRequests.delete(userId);
+      if (this.cancelledRunIds.has(runId)) {
+        this.cancelledRunIds.delete(runId);
         this.logger.log(`[hardcover.sync_all] userId=${userId} runId=${runId} - cancelled mid-run`);
         return;
       }
@@ -507,14 +509,14 @@ export class HardcoverSyncService {
       else if (result === 'skipped') skipped++;
       else failed++;
 
-      this.emitProgress(userId, synced);
+      this.emitProgress(userId, runId, synced);
     }
 
     // Handle cancel requested after the last book was processed (loop exited without hitting the top check)
-    if (this.cancelRequests.has(userId)) {
-      this.cancelRequests.delete(userId);
+    if (this.cancelledRunIds.has(runId)) {
+      this.cancelledRunIds.delete(runId);
       this.logger.log(`[hardcover.sync_all] userId=${userId} runId=${runId} - cancelled after last book`);
-      this.activeSyncs.delete(userId);
+      if (this.activeSyncs.get(userId)?.runId === runId) this.activeSyncs.delete(userId);
       return;
     }
 
@@ -524,14 +526,17 @@ export class HardcoverSyncService {
     );
 
     await this.repo.updateLastSyncedAt(userId, new Date());
-    this.activeSyncs.delete(userId);
-    this.emitSyncStatus(userId, null);
+    if (this.activeSyncs.get(userId)?.runId === runId) {
+      this.activeSyncs.delete(userId);
+      this.emitSyncStatus(userId, null);
+    }
   }
 
-  private emitProgress(userId: number, synced: number): void {
+  private emitProgress(userId: number, runId: number, synced: number): void {
     const activeStatus = this.activeSyncs.get(userId);
-    if (activeStatus) activeStatus.syncedBooks = synced;
-    this.emitSyncStatus(userId, activeStatus ?? null);
+    if (!activeStatus || activeStatus.runId !== runId) return;
+    activeStatus.syncedBooks = synced;
+    this.emitSyncStatus(userId, activeStatus);
   }
 
   private async syncSingleBook(

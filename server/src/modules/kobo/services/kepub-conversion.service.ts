@@ -126,7 +126,8 @@ export class KepubConversionService {
         throw new BadRequestException({ code: 'UNSAFE_DELIVERY_CACHE' });
       await stat(cachedPath);
       return cachedPath;
-    } catch {
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
       // Cache miss.
     }
 

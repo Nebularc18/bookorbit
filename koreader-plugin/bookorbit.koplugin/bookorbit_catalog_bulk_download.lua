@@ -885,6 +885,7 @@ function CatalogBulkDownload.install(Catalog)
             self:bulkFlushLinks(ctx, true)
             ctx.completed = {}
             ctx.linked_paths = {}
+            ctx.resumed = false
             ctx.resumed_completed = nil
             ctx.position = ctx.next_position or {}
             self:bulkCommitCheckpoint(ctx)

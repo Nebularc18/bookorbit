@@ -330,19 +330,21 @@ export class BookCoverStore {
 
   /** Removes a dormant extracted slot. Custom slots and slots back in use are left alone. */
   async pruneDormant(bookId: number, medium: CoverMedium, dormantBefore: Date): Promise<boolean> {
-    const context = await this.requireContext(bookId);
-    const slot = this.slotFor(context, medium);
-    if (!slot || slot.source !== 'extracted' || slot.dormantSince === null || slot.dormantSince > dormantBefore) return false;
-    if (this.mediumIsActive(medium, context.media)) return false;
-    await this.repository.applySlotMutation(
-      bookId,
-      medium,
-      context.media,
-      { kind: 'delete' },
-      { bumpBook: false, servedBytesChanged: false, updatedAt: new Date() },
-    );
-    await rm(bookCoverSlotDirPath(this.appDataPath, bookId, medium), { recursive: true, force: true });
-    return true;
+    return this.fileLocks.withLock(coverWriteLockKey(bookId), async () => {
+      const context = await this.requireContext(bookId);
+      const slot = this.slotFor(context, medium);
+      if (!slot || slot.source !== 'extracted' || slot.dormantSince === null || slot.dormantSince > dormantBefore) return false;
+      if (this.mediumIsActive(medium, context.media)) return false;
+      await this.repository.applySlotMutation(
+        bookId,
+        medium,
+        context.media,
+        { kind: 'delete' },
+        { bumpBook: false, servedBytesChanged: false, updatedAt: new Date() },
+      );
+      await rm(bookCoverSlotDirPath(this.appDataPath, bookId, medium), { recursive: true, force: true });
+      return true;
+    });
   }
 
   /** The slots a book will hand over when it is merged into another book, read before it goes. */
@@ -359,36 +361,38 @@ export class BookCoverStore {
    */
   async adoptSlots(sourceBookId: number, sourceSlots: readonly BookCoverSlotRow[], targetBookId: number): Promise<CoverMedium[]> {
     if (sourceSlots.length === 0) return [];
-    const target = await this.convertedContext(targetBookId);
-    const adopted: CoverMedium[] = [];
-    for (const slot of sourceSlots) {
-      const medium = slot.medium as CoverMedium;
-      if (this.slotFor(target, medium) || this.isLocked(target, medium)) continue;
-      const sourceDir = bookCoverSlotDirPath(this.appDataPath, sourceBookId, medium);
-      if (!findPreferredBookCoverFileName(await this.readDirIfExists(sourceDir))) continue;
-      const targetDir = bookCoverSlotDirPath(this.appDataPath, targetBookId, medium);
-      await rm(targetDir, { recursive: true, force: true });
-      await mkdir(bookCoverDirPath(this.appDataPath, targetBookId), { recursive: true });
-      try {
-        await rename(sourceDir, targetDir);
-      } catch {
-        await cp(sourceDir, targetDir, { recursive: true });
+    return this.fileLocks.withLock(coverWriteLockKey(targetBookId), async () => {
+      const target = await this.convertedContext(targetBookId);
+      const adopted: CoverMedium[] = [];
+      for (const slot of sourceSlots) {
+        const medium = slot.medium as CoverMedium;
+        if (this.slotFor(target, medium) || this.isLocked(target, medium)) continue;
+        const sourceDir = bookCoverSlotDirPath(this.appDataPath, sourceBookId, medium);
+        if (!findPreferredBookCoverFileName(await this.readDirIfExists(sourceDir))) continue;
+        const targetDir = bookCoverSlotDirPath(this.appDataPath, targetBookId, medium);
+        await rm(targetDir, { recursive: true, force: true });
+        await mkdir(bookCoverDirPath(this.appDataPath, targetBookId), { recursive: true });
+        try {
+          await rename(sourceDir, targetDir);
+        } catch {
+          await cp(sourceDir, targetDir, { recursive: true });
+        }
+        const now = new Date();
+        await this.repository.applySlotMutation(
+          targetBookId,
+          medium,
+          target.media,
+          {
+            kind: 'upsert',
+            row: { ...this.rowValues(slot), updatedAt: now, dormantSince: this.mediumIsActive(medium, target.media) ? null : now },
+          },
+          { bumpBook: true, servedBytesChanged: true, updatedAt: now },
+        );
+        adopted.push(medium);
       }
-      const now = new Date();
-      await this.repository.applySlotMutation(
-        targetBookId,
-        medium,
-        target.media,
-        {
-          kind: 'upsert',
-          row: { ...this.rowValues(slot), updatedAt: now, dormantSince: this.mediumIsActive(medium, target.media) ? null : now },
-        },
-        { bumpBook: true, servedBytesChanged: true, updatedAt: now },
-      );
-      adopted.push(medium);
-    }
-    if (adopted.length > 0) this.emitChanged(target, false);
-    return adopted;
+      if (adopted.length > 0) this.emitChanged(target, false);
+      return adopted;
+    });
   }
 
   async removeCoverDirectory(bookId: number): Promise<void> {

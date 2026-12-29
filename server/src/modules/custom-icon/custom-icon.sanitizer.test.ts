@@ -117,6 +117,17 @@ describe('sanitizeSvgIcon', () => {
     expect(sanitized).toContain('url(#clip)');
   });
 
+  it('strips attributes that combine a local url(#id) with an external or malformed url()', () => {
+    const sanitized = sanitizeSvgIcon(
+      Buffer.from(
+        '<svg viewBox="0 0 24 24"><path d="M0 0h10v10z" fill="url(#a) url(https://evil.example/x)" stroke="url(#a) url(https://evil.example"/></svg>',
+      ),
+    );
+    expect(sanitized).not.toContain('evil.example');
+    expect(sanitized).not.toContain('fill=');
+    expect(sanitized).not.toContain('stroke=');
+  });
+
   it('rejects a file that is not an svg element', () => {
     expect(() => sanitizeSvgIcon(Buffer.from('<html><body>not svg</body></html>'))).toThrow(BadRequestException);
   });

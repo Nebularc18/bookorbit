@@ -195,12 +195,14 @@ export abstract class JunctionEntityStrategy implements EntityStrategy {
 
   async merge(input: MergeInput): Promise<StrategyMergeResult> {
     const targetId = input.targetId as number;
-    const sourceIds = input.sourceIds as number[];
+    const sourceIds = (input.sourceIds as number[]).filter((id) => id !== targetId);
 
     await this.assertMutationScope([targetId, ...sourceIds], input.libraryIds ?? []);
 
     const target = await this.findEntityById(targetId);
     if (!target) throw new NotFoundException(`${this.entityType} not found`);
+
+    if (sourceIds.length === 0) return { affectedBookIds: [] };
 
     const affectedBookIds = await this.findAffectedBookIds(sourceIds);
 

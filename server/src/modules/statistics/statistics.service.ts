@@ -111,6 +111,7 @@ export class StatisticsService {
       excludeTagIds: [...new Set(contentFilters.excludeTagIds)].sort((a, b) => a - b),
       includeGenreIds: [...new Set(contentFilters.includeGenreIds)].sort((a, b) => a - b),
       excludeGenreIds: [...new Set(contentFilters.excludeGenreIds)].sort((a, b) => a - b),
+      exemptRequestsFromUserId: contentFilters.exemptRequestsFromUserId ?? null,
     };
   }
 }

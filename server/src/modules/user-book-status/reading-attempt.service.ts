@@ -558,7 +558,7 @@ export class ReadingAttemptService {
 
   private async rebuildProjection(userId: number, bookId: number, changed = true): Promise<void> {
     try {
-      await this.repo.transaction(async (tx) => {
+      await this.repo.bookTransaction(userId, bookId, async (tx) => {
         const active = await this.repo.findActive(tx, userId, bookId);
         const latest = active ?? (await this.repo.findLatest(tx, userId, bookId));
         const current = await this.repo.findStatus(tx, userId, bookId);

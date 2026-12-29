@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Search, Loader2, Image as ImageIcon, Check } from '@lucide/vue'
 import type { CoverSearchDefaultProvider, CoverSearchResult } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { api } from '@/lib/api'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
 
 const props = defineProps<{
@@ -86,7 +87,7 @@ async function performSearch() {
       isAudiobook: String(isAudiobookSearch.value),
       provider: searchProvider.value,
     })
-    const res = await fetch(`/api/v1/books/cover/search?${params}`)
+    const res = await api(`/api/v1/books/cover/search?${params}`)
     if (!res.ok) throw new Error('Search failed')
     searchResults.value = await res.json()
   } catch (err) {

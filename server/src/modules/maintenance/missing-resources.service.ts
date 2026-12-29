@@ -177,7 +177,7 @@ export class MissingResourcesService {
     const event = 'maintenance.clean_broken_covers';
     const startedAt = Date.now();
     const record = this.requireCompletedSweep(user);
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const libraryIds = await this.libraryService.findEditableLibraryIds(user);
     const requestedIds = dto.all ? record.brokenCoverBookIds.slice(0, MAX_CLEANUP_IDS) : this.requireBookIds(dto);
     const known = new Set(record.brokenCoverBookIds);
     const candidates = await this.repo.filterBookIdsWithCoverSource(
