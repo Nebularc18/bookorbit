@@ -33,7 +33,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/djvu-reader.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/djvu-reader-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/reader/djvu/**",
       "server/src/modules/djvu/**",
@@ -53,7 +52,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/read-aloud-delivery.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/read-aloud-delivery-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/delivery*",
       "server/src/modules/kobo/**",
@@ -74,7 +72,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/guard-mechanics.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/guard-mechanics-e2e-junit.xml`,
     prepareDedicatedDatabase: false,
-    useDedicatedDatabase: false,
     changedPaths: [
       "server/src/common/guards/**",
       "server/src/common/decorators/**",
@@ -98,7 +95,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/app-attest-enforcement.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/app-attest-enforcement-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/app-attest/**",
       "server/src/modules/**/*.controller.ts",
@@ -117,7 +113,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/scanner-scenarios.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/scanner-scenarios-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-cover-store/**",
       "server/src/modules/metadata/cover-slot-reconciler.service.ts",
@@ -137,7 +132,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/scanner-file-operations.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/scanner-file-operations-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-cover-store/**",
       "server/src/modules/metadata/cover-slot-reconciler.service.ts",
@@ -157,7 +151,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/audiobook-track-order.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/audiobook-track-order-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/audio-track-order.utils.ts",
       "server/src/common/utils/book-media.utils.ts",
@@ -180,7 +173,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/audiobook-media-delivery.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/audiobook-media-delivery-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/file-range*.ts",
       "server/src/modules/audiobook/**",
@@ -200,7 +192,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/audiobook-up-next.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/audiobook-up-next-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/audiobook/**",
       "server/src/modules/book/**",
@@ -220,7 +211,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/auth-session-security.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/auth-session-security-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/auth/**",
       "server/src/modules/user/**",
@@ -244,7 +234,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/api-key-auth.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/api-key-auth-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/api-key/**",
       "server/src/modules/auth/**",
@@ -271,7 +260,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/auth-recovery-oidc-logout.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/auth-recovery-oidc-logout-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/auth/**",
       "server/src/modules/user/**",
@@ -293,7 +281,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-dock-ingest-finalize.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-dock-ingest-finalize-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-cover-store/**",
       "server/src/modules/book-dock/**",
@@ -313,7 +300,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/metadata-write.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/metadata-write-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-cover-store/**",
       "server/src/modules/book/**",
@@ -336,7 +322,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/discover.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/discover-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/discover/**",
       "server/src/common/text-match/**",
@@ -357,7 +342,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/metadata-cache.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/metadata-cache-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/metadata-cache/**",
       "server/src/common/provider-cache/**",
@@ -379,7 +363,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/metadata-http-providers.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/metadata-http-providers-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/metadata-http-provider/**",
       "server/src/modules/metadata-fetch/**",
@@ -402,7 +385,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/ai-admin.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/ai-admin-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/ai/**",
       "server/src/modules/audit/**",
@@ -424,7 +406,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/vision-scan.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/vision-scan-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/vision-scan/**",
       "server/src/modules/visual-match/**",
@@ -447,7 +428,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-help.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-help-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/reading-help/**",
       "server/src/modules/ai/**",
@@ -468,7 +448,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/metadata-lock.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/metadata-lock-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/**",
       "server/src/modules/book-metadata-lock/**",
@@ -497,7 +476,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/migration-booklore.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/migration-booklore-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/migration/**",
       "server/src/modules/book-cover-store/**",
@@ -516,7 +494,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/migration-audiobookshelf.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/migration-audiobookshelf-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     requiresDocker: true,
     changedPaths: [
       "server/src/modules/migration/**",
@@ -535,7 +512,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/migration-calibre-web-automated.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/migration-calibre-web-automated-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     requiresDocker: true,
     changedPaths: [
       "server/src/modules/migration/**",
@@ -554,7 +530,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/authorization-matrix.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/authorization-matrix-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/**",
       "server/src/modules/book-cover-store/**",
@@ -575,7 +550,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/catalog-visibility.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/catalog-visibility-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/catalog/**",
       "server/src/modules/taxonomy/**",
@@ -602,7 +576,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/dashboard-random.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/dashboard-random-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/dashboard/**",
       "server/test/dashboard-random.e2e-spec.ts",
@@ -621,7 +594,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/audiobook-chapter-revision.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/audiobook-chapter-revision-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/audiobook/**",
       "server/src/modules/audiobook-chapters/**",
@@ -647,7 +619,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/audiobook-chapter-write.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/audiobook-chapter-write-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/chapter-editor/**",
       "server/src/modules/file-write/**",
@@ -670,7 +641,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/chapter-health.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/chapter-health-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/chapter-health/**",
       "server/src/modules/chapter-editor/**",
@@ -695,7 +665,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/storygraph-audiobook-progress.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/storygraph-audiobook-progress-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/storygraph/**",
       "server/src/modules/audiobook/**",
@@ -714,7 +683,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/dashboard-continue-listening.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/dashboard-continue-listening-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/dashboard/**",
       "server/src/modules/book/**",
@@ -735,7 +703,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-requests.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-requests-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-request/**",
       "server/src/modules/book-dock/**",
@@ -760,7 +727,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/author-books-collapse.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/author-books-collapse-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/authors/**",
       "server/src/modules/book/book.repository.ts",
@@ -781,7 +747,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/achievement-hints.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/achievement-hints-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/achievement/**",
       "server/test/achievement-hints.e2e-spec.ts",
@@ -800,7 +765,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/achievement-reset.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/achievement-reset-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/achievement/**",
       "server/test/achievement-reset.e2e-spec.ts",
@@ -819,7 +783,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/series-next-book.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/series-next-book-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/series/**",
       "server/test/series-next-book.e2e-spec.ts",
@@ -838,7 +801,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/series-gaps-filter.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/series-gaps-filter-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/db/series-gaps-sql.ts",
       "server/src/modules/series/**",
@@ -860,7 +822,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/numeric-rule-values.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/numeric-rule-values-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/book-query-builder.service.ts",
       "server/src/modules/book/utils/group-rule.validator.ts",
@@ -881,7 +842,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/series-units.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/series-units-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/series-unit.utils.ts",
       "server/src/common/utils/series-index-sql.utils.ts",
@@ -906,7 +866,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/magazines.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/magazines-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/series-index-sql.utils.ts",
       "server/src/common/utils/published-date-precision.utils.ts",
@@ -941,7 +900,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/series-index-migration.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/series-index-migration-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/db/migrations/**",
       "server/src/scripts/migrate.ts",
@@ -959,7 +917,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/metadata-editor-access-migration.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/metadata-editor-access-migration-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/db/migrations/**",
       "server/src/scripts/migrate.ts",
@@ -976,7 +933,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-attempts.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-attempts-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/user-book-status/**",
       "server/src/modules/hardcover/**",
@@ -997,7 +953,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-history.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-history-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/reading-history/**",
       "server/src/modules/user-book-status/**",
@@ -1023,7 +978,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-timeline.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-timeline-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/reading-timeline/**",
       "server/src/modules/user-book-status/finished-read-scope.ts",
@@ -1051,7 +1005,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-session-edits.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-session-edits-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/reading-session/**",
       "server/src/modules/reading-state/**",
@@ -1081,7 +1034,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/cawpile-ratings.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/cawpile-ratings-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/cawpile.utils.ts",
       "server/src/common/utils/rating.utils.ts",
@@ -1119,7 +1071,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/my-reading-statistics.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/my-reading-statistics-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/user-statistics/**",
       "server/src/modules/user-book-status/finished-read-scope.ts",
@@ -1143,7 +1094,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/library-statistics.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/library-statistics-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/statistics/**",
       "server/src/modules/series/**",
@@ -1168,7 +1118,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-api-contract.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-api-contract-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/**",
       "server/src/modules/book-cover-store/**",
@@ -1192,7 +1141,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reading-progress-filter.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reading-progress-filter-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/common/utils/audio-only-book-sql.utils.ts",
       "server/src/modules/book/book-query-builder.service.ts",
@@ -1211,7 +1159,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/jump-buckets-invariant.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/jump-buckets-invariant-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/**",
       "server/src/modules/library/**",
@@ -1230,7 +1177,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/browse-facets-invariant.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/browse-facets-invariant-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/**",
       "server/src/modules/library/**",
@@ -1248,7 +1194,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/server-connection-identity.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/server-connection-identity-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/server-identity/**",
       "server/src/modules/app-info/**",
@@ -1266,7 +1211,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/app-settings-oidc-contract.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/app-settings-oidc-contract-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/app-settings/**",
       "server/src/modules/auth/**",
@@ -1287,7 +1231,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/library-admin-workflows.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/library-admin-workflows-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/library/**",
       "server/src/modules/book-cover-store/**",
@@ -1310,7 +1253,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/missing-resources.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/missing-resources-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/maintenance/**",
       "server/src/modules/book-cover-store/**",
@@ -1331,7 +1273,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reader-format-delivery.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reader-format-delivery-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/**",
       "server/src/modules/library/**",
@@ -1353,7 +1294,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/opds-auth-catalog.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/opds-auth-catalog-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/opds/**",
       "server/src/modules/book/**",
@@ -1381,7 +1321,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/email-lifecycle.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/email-lifecycle-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/email/**",
       "server/src/modules/book/**",
@@ -1415,7 +1354,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/reader-state-isolation.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/reader-state-isolation-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/bookmark/**",
       "server/src/modules/annotation/**",
@@ -1441,7 +1379,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-annotation-exchange.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-annotation-exchange-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/annotation/**",
       "server/src/modules/koreader/**",
@@ -1460,7 +1397,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-bookmark-exchange.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-bookmark-exchange-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/bookmark/**",
       "server/src/modules/koreader/**",
@@ -1479,7 +1415,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-bulk-manifest.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-bulk-manifest-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/opds/opds-book.service.ts",
@@ -1498,7 +1433,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-audio-only-catalog.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-audio-only-catalog-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/opds/**",
@@ -1520,7 +1454,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-catalog-books-query.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-catalog-books-query-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/opds/opds-book.service.ts",
@@ -1538,7 +1471,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-catalog-device-books.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-catalog-device-books-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/opds/**",
@@ -1557,7 +1489,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-page-stats.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-page-stats-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/common/utils/reading-daily-stats.utils.ts",
@@ -1575,7 +1506,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-progress-reset.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-progress-reset-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/book/book.repository.ts",
@@ -1595,7 +1525,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-progress-position.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-progress-position-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/book/book.service.ts",
@@ -1614,7 +1543,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-readaloud-progress.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-readaloud-progress-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/modules/book/audiobook-ebook-progress-sync.service.ts",
@@ -1638,7 +1566,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/read-aloud-jobs.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/read-aloud-jobs-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/read-aloud/**",
       "server/src/modules/jobs/**",
@@ -1663,7 +1590,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/bulk-runs.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/bulk-runs-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/bulk-runs/**",
       "server/src/modules/book/book-bulk-*",
@@ -1687,7 +1613,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/jobs.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/jobs-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/jobs/**",
       "server/src/modules/**/*-job-source.ts",
@@ -1715,7 +1640,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-file-naming.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-file-naming-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/test/koreader-file-naming.e2e-spec.ts",
@@ -1733,7 +1657,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/koreader-device-names.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/koreader-device-names-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/koreader/**",
       "server/src/db/schema/koreader.ts",
@@ -1752,7 +1675,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/annotations-hub.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/annotations-hub-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/annotation/**",
       "server/src/modules/position-converter/**",
@@ -1770,7 +1692,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-notebook.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-notebook-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-journal/**",
       "server/src/modules/annotation/**",
@@ -1793,7 +1714,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/ai-jobs.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/ai-jobs-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/ai-jobs/**",
       "server/src/db/schema/ai-jobs.ts",
@@ -1813,7 +1733,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/story-guide-copies.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/story-guide-copies-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/story-guides/**",
       "server/src/modules/ai-jobs/**",
@@ -1837,7 +1756,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/story-guide-fixes.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/story-guide-fixes-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/story-guides/**",
       "server/src/modules/ai-jobs/**",
@@ -1859,7 +1777,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/story-guides.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/story-guides-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/story-guides/**",
       "server/src/modules/ai-jobs/**",
@@ -1882,7 +1799,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/story-edits.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/story-edits-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/story-edits/**",
       "server/test/story-edits.e2e-spec.ts",
@@ -1900,7 +1816,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/notebook-hub.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/notebook-hub-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/notebook/**",
       "server/src/modules/annotation/**",
@@ -1926,7 +1841,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/kobo-annotation-sync.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/kobo-annotation-sync-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/annotation/**",
       "server/src/modules/bookmark/**",
@@ -1948,7 +1862,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/kobo-multi-device-sync.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/kobo-multi-device-sync-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/kobo/**",
       "server/src/modules/book/**",
@@ -1968,7 +1881,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/kobo-koreader-download.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/kobo-koreader-download-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/kobo/**",
       "server/src/modules/koreader/**",
@@ -1987,7 +1899,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/kobo-reading-time-reconciliation.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/kobo-reading-time-reconciliation-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/kobo/**",
       "server/src/modules/reading-session/**",
@@ -2006,7 +1917,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/kobo-cover-identity.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/kobo-cover-identity-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/kobo/**",
       "server/src/modules/cover/**",
@@ -2026,7 +1936,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/users-admin-lifecycle.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/users-admin-lifecycle-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/user/**",
       "server/src/modules/auth/**",
@@ -2049,7 +1958,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/file-rename.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/file-rename-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-cover-store/**",
       "server/src/modules/metadata/cover-slot-reconciler.service.ts",
@@ -2072,7 +1980,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-move.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-move-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-move/**",
       "server/src/modules/scanner/**",
@@ -2094,7 +2001,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-merge.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-merge-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-merge/**",
       "server/src/modules/book-consolidation/**",
@@ -2120,7 +2026,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-merge-alias.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-merge-alias-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-alias/**",
       "server/src/common/interceptors/merged-book-alias.interceptor.ts",
@@ -2149,7 +2054,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-duplicates.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-duplicates-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-duplicates/**",
       "server/src/modules/book-merge/**",
@@ -2173,7 +2077,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-link.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-link-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book-link/**",
       "server/src/modules/book/book-link-members.repository.ts",
@@ -2192,7 +2095,6 @@ export const E2E_SUITES = Object.freeze({
     vitestTarget: "test/book-link-collapse.e2e-spec.ts",
     junitOutput: `${TEST_RESULTS_DIR}/book-link-collapse-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
-    useDedicatedDatabase: true,
     changedPaths: [
       "server/src/modules/book/book.repository.ts",
       "server/src/modules/book/book.service.ts",

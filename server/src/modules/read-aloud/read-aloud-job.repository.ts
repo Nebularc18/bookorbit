@@ -15,6 +15,7 @@ import type {
 } from '@bookorbit/types';
 import { READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_TERMINAL_JOB_STATUSES } from '@bookorbit/types';
 
+import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
@@ -967,10 +968,4 @@ export class ReadAloudJobRepository {
       .returning({ id: readAloudJobs.id });
     return cleared.length;
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  const code =
-    (error as { code?: unknown; cause?: { code?: unknown } } | null)?.code ?? (error as { cause?: { code?: unknown } } | null)?.cause?.code;
-  return code === '23505';
 }

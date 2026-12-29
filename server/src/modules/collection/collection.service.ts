@@ -10,6 +10,7 @@ import {
   type SortSpec,
 } from '@bookorbit/types';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
+import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { resolveTimeZone } from '../../common/utils/timezone.utils';
 import type { RequestUser } from '../../common/types/request-user';
@@ -29,17 +30,6 @@ import { CollectionRepository } from './collection.repository';
 const COLLECTION_NOT_FOUND_MESSAGE = 'Collection not found';
 const COLLECTION_ACCESS_DENIED_MESSAGE = 'No access to this collection';
 const COLLECTION_ORDER: SortSpec[] = [{ field: 'collectionOrder', dir: 'asc' }];
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const directCode = (error as { code?: unknown }).code;
-  if (directCode === '23505') return true;
-
-  if (!(error instanceof Error)) return false;
-  const causeCode = (error.cause as { code?: unknown } | undefined)?.code;
-  return causeCode === '23505';
-}
 
 @Injectable()
 export class CollectionService {

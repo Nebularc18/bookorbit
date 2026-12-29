@@ -1,17 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { FontUploadErrorCode } from '@bookorbit/types';
-
-/** Postgres unique violation, reported either directly or as the cause of a driver error. */
-export function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const directCode = (error as { code?: unknown }).code;
-  if (directCode === '23505') return true;
-
-  if (!(error instanceof Error)) return false;
-  const causeCode = (error.cause as { code?: unknown } | undefined)?.code;
-  return causeCode === '23505';
-}
+export { isUniqueViolation } from '../../common/utils/db-error.utils';
 
 /** A file would take a family/weight/style slot another file already holds. */
 export function faceTaken(familyName: string, weight: number, style: string, message: string): ConflictException {
