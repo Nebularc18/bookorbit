@@ -406,6 +406,7 @@ describe('AudiobookService', () => {
       1,
       saved.percentage,
       new Date('2026-02-01T00:00:00.000Z'),
+      null,
     );
   });
 

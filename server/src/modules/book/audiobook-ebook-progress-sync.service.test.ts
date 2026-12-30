@@ -1220,7 +1220,10 @@ describe('AudiobookEbookProgressSyncService with timings saved without a read-al
     fixture.alignments.audioAt.mockResolvedValue({ audio: 1, seconds: 30, narratedSeconds: 30 });
     await expect(read(fixture)).resolves.toBe(true);
     expect(fixture.alignments.audioAt).toHaveBeenCalledWith(timeline, 20, POINT);
-    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 30, (130 / 160) * 100, SOURCE_TIME);
+    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 30, (130 / 160) * 100, {
+      mirroredFromEbook: true,
+      sourceUpdatedAt: SOURCE_TIME,
+    });
     expect(fixture.bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
   });
 
@@ -1260,7 +1263,10 @@ describe('AudiobookEbookProgressSyncService with timings saved without a read-al
     expect(fixture.bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(expect.objectContaining({ cfi: 'cfi-20-one:50' }));
     fixture.alignments.audioAt.mockResolvedValue({ audio: 0, seconds: 20, narratedSeconds: 10 });
     await expect(read(fixture)).resolves.toBe(true);
-    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 12, 20, 20, SOURCE_TIME);
+    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 12, 20, 20, {
+      mirroredFromEbook: true,
+      sourceUpdatedAt: SOURCE_TIME,
+    });
   });
 
   it('steps in for a read-along that cannot place the audio, and keeps its narration marker on the page', async () => {
@@ -1277,7 +1283,10 @@ describe('AudiobookEbookProgressSyncService with timings saved without a read-al
       expect.objectContaining({ fileId: 30, positionSeconds: 50, mediaOverlayFragment: 'OPS/chapter.xhtml#second', mediaOverlaySectionIndex: 0 }),
     );
     await expect(read(fixture)).resolves.toBe(true);
-    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 30, (130 / 160) * 100, SOURCE_TIME);
+    expect(fixture.bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 11, 30, (130 / 160) * 100, {
+      mirroredFromEbook: true,
+      sourceUpdatedAt: SOURCE_TIME,
+    });
   });
 
   it('leaves a working read-along in charge', async () => {
