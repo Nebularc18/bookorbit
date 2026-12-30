@@ -273,6 +273,7 @@ function makeService(
     scheduleRename: vi.fn(),
     cancelPendingRename: vi.fn(),
     performRename: vi.fn(),
+    notifyRenameSkipped: vi.fn(),
   };
   const achievementEvents = {
     notifyBookProgressChanged: vi.fn(),
@@ -2420,6 +2421,21 @@ describe('BookService', () => {
       });
     });
 
+    it('updateMetadata reports a sync rename held back because another copy uses the folder', async () => {
+      const { service, fileWriteService, fileRenameService } = makeService();
+      const user = makeUser();
+      const rename = { status: 'skipped', code: 'target_folder_has_copy', reason: 'another copy of this book', durationMs: 4 };
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+      fileWriteService.findLibraryWriteSettingsForBook.mockResolvedValue({ fileWriteEnabled: false, fileRenameEnabled: true });
+      fileRenameService.performRename.mockResolvedValue(rename);
+
+      const result = await service.updateMetadata(5, { title: 'Dune' }, user, { postSaveMode: 'sync' });
+
+      expect(fileRenameService.notifyRenameSkipped).toHaveBeenCalledWith(user.id, 5, 'another copy of this book');
+      expect(result).toEqual({ book: { id: 5 }, write: null, libraryAutoWriteEnabled: false, rename });
+    });
+
     it('updateMetadata rejects manual writes to locked fields', async () => {
       const { service, bookRepo, bookMetadataLockService } = makeService();
       const user = makeUser();
@@ -3893,6 +3909,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
     });
 
@@ -3924,6 +3941,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
       expect(libraryService.findOne).toHaveBeenCalledWith(2);
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
@@ -3962,6 +3980,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
         origin: 'bookorbit',
@@ -6418,6 +6437,71 @@ describe('BookService', () => {
       });
     });
 
+    describe('from timings saved without a read-along', () => {
+      const ALIGNED_AT = new Date('2026-03-01T00:00:00.000Z');
+
+      async function statusOf(params: {
+        alignment: { current: boolean } | null;
+        mode?: string;
+        keepReadAlong?: boolean;
+        audioSeconds?: number | null;
+      }) {
+        const alignmentStatus = vi.fn().mockResolvedValue(params.alignment && { ...params.alignment, alignedAt: ALIGNED_AT });
+        const audiobookEbookProgressSync = { supportsGeneratedSync: vi.fn().mockResolvedValue(null), alignmentStatus };
+        const { service, bookRepo } = makeService({ audiobookEbookProgressSync });
+        vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+        mockReadAlongDetail(
+          bookRepo,
+          params.keepReadAlong
+            ? { mediaOverlayDurationSeconds: 15000, mediaOverlayCheckedAt: new Date('2026-09-30T00:00:00.000Z') }
+            : { mediaOverlayAvailable: false, mediaOverlayDurationSeconds: null, mediaOverlayCheckedAt: new Date('2026-09-30T00:00:00.000Z') },
+        );
+        mockReadAudioTimelineSeconds.mockResolvedValue(15000);
+        const { files, primaryFileId } = await bookRepo.findAudioEbookProgressSyncFiles(31);
+        if (params.audioSeconds !== undefined) files[1].durationSeconds = params.audioSeconds;
+        bookRepo.findAudioEbookProgressSyncFiles.mockResolvedValue({ files, primaryFileId });
+        bookRepo.findReadAloudSyncMode.mockResolvedValue(params.mode ?? 'auto');
+        return (await service.getDetail(31, makeUser())).readAloudSync;
+      }
+
+      it('is on, and says where it comes from', async () => {
+        await expect(statusOf({ alignment: { current: true } })).resolves.toMatchObject({
+          state: 'enabled',
+          unavailableReason: null,
+          source: 'alignment',
+          overlayFileId: null,
+        });
+      });
+
+      it('keeps a reader who switched it off, off', async () => {
+        await expect(statusOf({ alignment: { current: true }, mode: 'disabled' })).resolves.toMatchObject({ state: 'disabled', source: 'alignment' });
+      });
+
+      it('says the files changed rather than going quiet', async () => {
+        await expect(statusOf({ alignment: { current: false } })).resolves.toMatchObject({
+          state: 'unavailable',
+          unavailableReason: 'source_changed',
+          source: 'alignment',
+        });
+      });
+
+      it('takes over from a read-along that cannot be mapped to the audiobook', async () => {
+        await expect(statusOf({ alignment: { current: true }, keepReadAlong: true })).resolves.toMatchObject({
+          state: 'enabled',
+          source: 'alignment',
+        });
+        await expect(statusOf({ alignment: { current: false }, keepReadAlong: true })).resolves.toMatchObject({
+          state: 'unavailable',
+          unavailableReason: 'duration_mismatch',
+          source: 'read_along',
+        });
+      });
+
+      it('is absent for a book never aligned', async () => {
+        await expect(statusOf({ alignment: null })).resolves.toMatchObject({ state: 'unavailable', source: null });
+      });
+    });
+
     it('inspects a read-along EPUB again once its check is cleared, and bridges to the audiobook with the fresh duration', async () => {
       const { service, bookRepo } = makeService();
       vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
@@ -7025,24 +7109,9 @@ describe('BookService', () => {
         (
           _path: string,
           options: {
-            onWarning: (warning: {
-              code: string;
-              updatedAt: Date;
-              absolutePath: string;
-              sizeBytes?: number;
-              thresholdBytes?: number;
-              errorClass?: string;
-              errorMessage?: string;
-            }) => void;
+            onWarning: (warning: { code: string; updatedAt: Date; absolutePath: string; errorClass?: string; errorMessage?: string }) => void;
           },
         ) => {
-          options.onWarning({
-            code: 'buffered-large-pdf',
-            updatedAt: new Date('2026-01-01'),
-            absolutePath: '/books/doc.pdf',
-            sizeBytes: 100,
-            thresholdBytes: 10,
-          });
           options.onWarning({
             code: 'parse-warning',
             updatedAt: new Date('2026-01-01'),
