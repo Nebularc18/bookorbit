@@ -519,7 +519,7 @@ describe('HardcoverRepository', () => {
       expect.objectContaining({
         target: [schema.readingProgress.bookFileId, schema.readingProgress.userId],
         setWhere: expect.anything(),
-        set: expect.objectContaining({ percentage: 100 }),
+        set: expect.objectContaining({ percentage: 100, savedFrom: 'Hardcover' }),
       }),
     );
     expect(progressInsert.returning).toHaveBeenCalledWith({ bookFileId: schema.readingProgress.bookFileId });

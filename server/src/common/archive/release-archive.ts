@@ -1,9 +1,10 @@
-import { createWriteStream } from 'fs';
+import { createWriteStream, statSync } from 'fs';
 import { mkdir, rm, stat } from 'fs/promises';
 import { dirname, isAbsolute, join, normalize, resolve, sep } from 'path';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 
+import { withRarExtractor, type RarExtractor } from '../rar';
 import { createSevenZipTempId, getSevenZip } from '../sevenzip';
 
 /**
@@ -192,11 +193,14 @@ function meterBytes(budget: ArchiveBudget): Transform {
 }
 
 async function extractRar(archivePath: string, targetDirectory: string, budget: ArchiveBudget): Promise<void> {
-  const { createExtractorFromFile } = await import('node-unrar-js');
-  const extractor = await createExtractorFromFile({ filepath: archivePath, targetPath: targetDirectory }).catch(() => {
-    throw new ReleaseArchiveError('That RAR file could not be read');
+  await withRarExtractor({ filepath: archivePath, targetPath: targetDirectory }, (extractor) =>
+    extractRarEntries(extractor, targetDirectory, budget),
+  ).catch((error: unknown) => {
+    throw error instanceof ReleaseArchiveError ? error : new ReleaseArchiveError('That RAR file could not be read');
   });
+}
 
+function extractRarEntries(extractor: RarExtractor, targetDirectory: string, budget: ArchiveBudget): void {
   // Opening succeeds on any readable file; it is reading the header that rejects a non-RAR, and
   // the library's own wording ("File is not RAR archive") is not what an operator should be shown.
   const list = (() => {
@@ -233,7 +237,7 @@ async function extractRar(archivePath: string, targetDirectory: string, budget: 
     for (const file of extracted.files) {
       const destination = destinations.get(file.fileHeader.name);
       if (!destination) continue;
-      const { size: written } = await stat(destination);
+      const { size: written } = statSync(destination);
       if (written > ARCHIVE_BOUNDS.maxEntryBytes) {
         throw new ReleaseArchiveError('The archive contains a file larger than BookOrbit will extract');
       }
